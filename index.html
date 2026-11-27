@@ -42,6 +42,7 @@
     .panel { padding: 20px; margin-bottom: 18px; }
     .panel h2 { margin: 0 0 14px; font-size: 1.2rem; }
     .auth-grid, .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .form-grid-3 { display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 13px; }
     .wide { grid-column: 1 / -1; }
     .form-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .hidden { display: none !important; }
@@ -57,18 +58,22 @@
     .slot-number { color: var(--muted); font-size: .73rem; }
     .item-name { font-size: .88rem; font-weight: 700; }
     .item-category { color: var(--gold-light); font-size: .72rem; }
+    .item-quantity { color: #fff; font-size: .8rem; font-weight: bold; }
     .remove-item { position: absolute; top: 4px; right: 4px; padding: 1px 6px; min-width: 25px; font-size: .8rem; border-radius: 7px; }
     .summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .summary span { padding: 5px 9px; border-radius: 8px; color: var(--muted); background: rgba(255,255,255,.05); font-size: .82rem; }
     .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .empty-state { padding: 20px; color: var(--muted); text-align: center; }
+    .all-items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .all-item-card { background: rgba(12,12,25,.45); border: 1px solid var(--border); padding: 10px; border-radius: 8px; font-size: 0.9rem; }
+    .all-item-card .owner { color: var(--muted); font-size: 0.8rem; display: block; margin-top: 4px;}
     @media (max-width: 620px) {
       .wrap { width: min(100% - 20px, 1080px); }
       header { align-items: flex-start; flex-direction: column; }
-      .auth-grid, .form-grid { grid-template-columns: 1fr; }
+      .auth-grid, .form-grid, .form-grid-3 { grid-template-columns: 1fr; }
       .wide { grid-column: auto; }
       .panel, .inventory-card { padding: 14px; }
-      .slots { gap: 6px; }
+      .slots { gap: 6px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .slot { min-height: 76px; padding: 6px 3px; }
       .item-name { font-size: .76rem; }
       .item-category { font-size: .65rem; }
@@ -90,7 +95,7 @@
     <main>
       <section class="hero">
         <h1>Инвентарь целителя</h1>
-        <p>Двадцать ячеек для снаряжения, трав и редких находок.</p>
+        <p>20 ячеек. Некоторые предметы можно складывать в стопки до 5 штук.</p>
       </section>
 
       <section id="auth-area">
@@ -131,7 +136,7 @@
             <label>Email
               <input id="admin-email" type="email" autocomplete="username" required>
             </label>
-            <label>Пароль учётной записи
+            <label>Пароль
               <input id="admin-password" type="password" autocomplete="current-password" required>
             </label>
             <div class="wide form-actions">
@@ -145,28 +150,33 @@
       <section id="app-area" class="hidden">
         <div id="member-panel" class="panel">
           <h2>Добавить предмет</h2>
-          <form id="add-item-form" class="form-grid">
+          <form id="add-item-form" class="form-grid-3">
             <label>Название предмета
               <input id="item-name" maxlength="80" placeholder="Например, лунный кристалл" required>
             </label>
             <label>Категория
               <select id="item-category"></select>
             </label>
+            <label>Кол-во (макс 5)
+              <input id="item-quantity" type="number" min="1" max="5" value="1" required>
+            </label>
             <div class="wide form-actions">
               <button type="submit">Добавить в инвентарь</button>
             </div>
           </form>
-          <p class="hint">Посох не занимает ячейку: он есть у каждого по умолчанию.</p>
         </div>
 
         <section id="admin-panel" class="panel hidden">
-          <h2>Админ-панель</h2>
-          <form id="admin-give-form" class="form-grid">
+          <h2>Админ-панель: Выдать предмет</h2>
+          <form id="admin-give-form" class="form-grid-3">
             <label>Участник
               <select id="admin-participant"></select>
             </label>
-            <label>Категория предмета
+            <label>Категория
               <select id="admin-category"></select>
+            </label>
+            <label>Кол-во
+              <input id="admin-item-quantity" type="number" min="1" max="5" value="1" required>
             </label>
             <label class="wide">Название предмета
               <input id="admin-item-name" maxlength="80" required>
@@ -178,6 +188,12 @@
         </section>
 
         <div id="inventory-list" class="inventory-list"></div>
+
+        <!-- Новый раздел "Предметы" -->
+        <div class="panel" style="margin-top: 30px;">
+          <h2>📦 Раздел «Предметы» (Все вещи на сервере)</h2>
+          <div id="all-items-list" class="all-items-grid"></div>
+        </div>
       </section>
     </main>
   </div>
@@ -187,11 +203,16 @@
     const SUPABASE_ANON_KEY = "sb_publishable_kDGtovkKnYcTQxJFBUpmTw_AXFzEdnu";
     const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const CATEGORIES = ["Зелья/отвары/мази", "Кристаллы", "Металлы", "Травы", "Свитки", "Амулеты"];
+    const CATEGORIES = ["Зелья/отвары/мази", "Кристаллы", "Металлы", "Травы", "Свитки", "Амулеты", "Ингредиенты (мешочки)"];
+    
+    // Категории, которые НЕ складываются в стопки (всегда 1 шт)
+    const NON_STACKABLE = ["Зелья/отвары/мази", "Свитки", "Амулеты", "Кристаллы", "Металлы"];
+
     let currentUser = null;
     let isAdmin = false;
     let currentParticipant = null;
     let participantsCache = [];
+    let allItemsCache = [];
 
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -209,6 +230,19 @@
 
     fillCategorySelect($("item-category"));
     fillCategorySelect($("admin-category"));
+
+    // Блокировка поля количества для не-стекущихся предметов
+    $("item-category").addEventListener("change", (e) => {
+      const isStackable = !NON_STACKABLE.includes(e.target.value);
+      $("item-quantity").disabled = !isStackable;
+      if (!isStackable) $("item-quantity").value = 1;
+    });
+    
+    $("admin-category").addEventListener("change", (e) => {
+      const isStackable = !NON_STACKABLE.includes(e.target.value);
+      $("admin-item-quantity").disabled = !isStackable;
+      if (!isStackable) $("admin-item-quantity").value = 1;
+    });
 
     function isAdminUser(user) {
       return user?.app_metadata?.role === "admin";
@@ -229,13 +263,12 @@
       if (data) return data;
 
       const meta = user.user_metadata || {};
-      const nickname = meta.nickname;
-      const branch = meta.branch;
-      const rank = meta.rank;
+      if (!meta.nickname) throw new Error("Профиль участника не найден.");
 
-      if (!nickname || !branch || !rank) throw new Error("Профиль участника не найден.");
-
-      const { data: created, error: insertError } = await client.from("participants").insert({ id: user.id, nickname, branch, rank }).select().single();
+      const { data: created, error: insertError } = await client.from("participants").insert({ 
+        id: user.id, nickname: meta.nickname, branch: meta.branch, rank: meta.rank 
+      }).select().single();
+      
       if (insertError) throw insertError;
       return created;
     }
@@ -253,7 +286,7 @@
       $("auth-area").classList.add("hidden");
       $("app-area").classList.remove("hidden");
       $("signout-btn").classList.remove("hidden");
-      $("session-label").textContent = currentUser.email || "Вход выполнен";
+      $("session-label").textContent = currentUser.email;
 
       isAdmin = isAdminUser(currentUser);
       $("admin-panel").classList.toggle("hidden", !isAdmin);
@@ -269,40 +302,38 @@
     }
 
     async function loadOwnInventory() {
-      const { data: participant, error: participantError } = await client.from("participants").select("*").eq("id", currentUser.id).single();
-      if (participantError) throw participantError;
-      currentParticipant = participant;
+      const { data: participant, error: pError } = await client.from("participants").select("*").eq("id", currentUser.id).single();
+      if (pError) throw pError;
+      
+      const { data: items, error: iError } = await client.from("items").select("*").eq("participant_id", currentUser.id).order("id");
+      if (iError) throw iError;
 
-      const { data: items, error: itemsError } = await client.from("items").select("*").eq("participant_id", currentUser.id).order("id");
-      if (itemsError) throw itemsError;
       renderInventories([{ participant, items: items || [] }], false);
+      renderAllItemsSection();
     }
 
     async function loadAllInventories() {
-      const { data: participants, error: participantsError } = await client.from("participants").select("*").order("nickname");
-      if (participantsError) throw participantsError;
+      const { data: participants, error: pError } = await client.from("participants").select("*").order("nickname");
+      if (pError) throw pError;
       participantsCache = participants || [];
 
-      const ids = participantsCache.map(person => person.id);
-      let items = [];
-      if (ids.length) {
-        const { data, error } = await client.from("items").select("*").in("participant_id", ids).order("id");
-        if (error) throw error;
-        items = data || [];
-      }
+      const { data: items, error: iError } = await client.from("items").select("*").order("id");
+      if (iError) throw iError;
+      allItemsCache = items || [];
 
-      const grouped = participantsCache.map(participant => ({
-        participant,
-        items: items.filter(item => item.participant_id === participant.id)
+      const grouped = participantsCache.map(p => ({
+        participant: p,
+        items: allItemsCache.filter(i => i.participant_id === p.id)
       }));
 
       renderParticipantOptions();
       renderInventories(grouped, true);
+      renderAllItemsSection();
     }
 
     function renderParticipantOptions() {
-      $("admin-participant").innerHTML = participantsCache.map(person =>
-        `<option value="${escapeHtml(person.id)}">${escapeHtml(person.nickname)} — ${escapeHtml(person.branch)}</option>`
+      $("admin-participant").innerHTML = participantsCache.map(p =>
+        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nickname)} — ${escapeHtml(p.branch)}</option>`
       ).join("");
     }
 
@@ -314,25 +345,22 @@
       }
 
       container.innerHTML = entries.map(({ participant, items }) => {
-        const safeItems = items.slice(0, 20);
         const slots = Array.from({ length: 20 }, (_, index) => {
-          const item = safeItems[index];
-          if (!item) return `<div class="slot"><span class="slot-number">Ячейка ${index + 1}</span><span class="muted">Пусто</span></div>`;
+          const item = items[index];
+          if (!item) return `<div class="slot"><span class="slot-number">${index + 1}</span><span class="muted">Пусто</span></div>`;
 
           const removeButton = (adminMode || participant.id === currentUser.id)
-            ? `<button class="remove-item danger" type="button" title="Удалить предмет" data-delete-item="${escapeHtml(item.id)}">×</button>` : "";
+            ? `<button class="remove-item danger" type="button" data-delete-item="${escapeHtml(item.id)}">×</button>` : "";
+
+          const qtyDisplay = item.quantity > 1 ? `<span class="item-quantity">x${item.quantity}</span>` : "";
 
           return `<div class="slot filled">
             ${removeButton}
-            <span class="slot-number">Ячейка ${index + 1}</span>
+            <span class="slot-number">${index + 1}</span>
             <span class="item-name">${escapeHtml(item.name)}</span>
+            ${qtyDisplay}
             <span class="item-category">${escapeHtml(item.category)}</span>
           </div>`;
-        }).join("");
-
-        const summary = CATEGORIES.map(category => {
-          const count = items.filter(item => item.category === category).length;
-          return `<span>${escapeHtml(category)}: ${count}</span>`;
         }).join("");
 
         const adminButtons = adminMode ? `
@@ -350,22 +378,42 @@
             <div class="counter">Занято ${items.length} / 20</div>
           </div>
           <div class="slots">${slots}</div>
-          <div class="summary">${summary}</div>
           ${adminButtons}
         </article>`;
       }).join("");
     }
 
-    async function addItem(participantId, name, category) {
+    function renderAllItemsSection() {
+      const container = $("all-items-list");
+      if (!allItemsCache.length) {
+        container.innerHTML = '<div class="muted">Пока нет ни одного предмета.</div>';
+        return;
+      }
+      
+      container.innerHTML = allItemsCache.map(item => {
+        const owner = participantsCache.find(p => p.id === item.participant_id);
+        const ownerName = owner ? owner.nickname : "Неизвестно";
+        return `<div class="all-item-card">
+          <strong>${escapeHtml(item.name)}</strong> ${item.quantity > 1 ? `(x${item.quantity})` : ''}
+          <br><small class="item-category">${escapeHtml(item.category)}</small>
+          <span class="owner">Владелец: ${escapeHtml(ownerName)}</span>
+        </div>`;
+      }).join("");
+    }
+
+    async function addItem(participantId, name, category, quantity) {
       const { count, error: countError } = await client.from("items").select("id", { count: "exact", head: true }).eq("participant_id", participantId);
       if (countError) throw countError;
       if (count >= 20) { alert("Инвентарь заполнен (20/20)."); return false; }
 
-      const { error } = await client.from("items").insert({ participant_id: participantId, name: name.trim(), category });
-      if (error) {
-        if (error.message?.includes("Инвентарь заполнен")) { alert("Инвентарь заполнен (20/20)."); return false; }
-        throw error;
-      }
+      const { error } = await client.from("items").insert({ 
+        participant_id: participantId, 
+        name: name.trim(), 
+        category: category,
+        quantity: quantity 
+      });
+      
+      if (error) throw error;
       return true;
     }
 
@@ -389,7 +437,7 @@
             currentUser = data.user;
             await loadApp();
           } else {
-            alert("Регистрация успешна! Теперь войдите (если включено подтверждение почты, проверьте Email).");
+            alert("Регистрация успешна! Теперь войдите.");
             location.hash = ""; 
           }
         } else {
@@ -410,7 +458,6 @@
         if (error) throw error;
         if (!isAdminUser(data.user)) {
           await client.auth.signOut();
-          currentUser = null;
           alert("Эта учётная запись не имеет прав администратора.");
           return;
         }
@@ -426,12 +473,16 @@
       event.preventDefault();
       const name = $("item-name").value.trim();
       const category = $("item-category").value;
+      const qty = parseInt($("item-quantity").value) || 1;
+      
       if (!name || !currentParticipant) return;
 
       try {
-        if (await addItem(currentUser.id, name, category)) {
+        if (await addItem(currentUser.id, name, category, qty)) {
           $("item-name").value = "";
-          await loadOwnInventory();
+          $("item-quantity").value = 1;
+          if (!isAdmin) await loadOwnInventory();
+          else await loadAllInventories();
         }
       } catch (error) { showError(error, "Ошибка добавления."); }
     });
@@ -441,12 +492,14 @@
       const participantId = $("admin-participant").value;
       const name = $("admin-item-name").value.trim();
       const category = $("admin-category").value;
+      const qty = parseInt($("admin-item-quantity").value) || 1;
 
       if (!participantId || !name) return alert("Выберите участника и введите название.");
 
       try {
-        if (await addItem(participantId, name, category)) {
+        if (await addItem(participantId, name, category, qty)) {
           $("admin-item-name").value = "";
+          $("admin-item-quantity").value = 1;
           await loadAllInventories();
         }
       } catch (error) { showError(error, "Ошибка выдачи."); }
