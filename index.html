@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Система рангов целителей — Инвентарь</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #1a1a2e;
+      --panel: #22223a;
+      --gold: #c9a227;
+      --gold-light: #e7ca68;
+      --text: #f4f1e8;
+      --muted: #aaa8bb;
+      --danger: #ff7373;
+      --border: rgba(201, 162, 39, .25);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top, rgba(201,162,39,.08), transparent 45%), var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; border: 1px solid var(--gold); border-radius: 10px; padding: 10px 15px; color: #171724; background: var(--gold); font-weight: 750; transition: .15s ease; }
+    button:hover { background: var(--gold-light); transform: translateY(-1px); }
+    button:disabled { cursor: wait; opacity: .55; }
+    button.secondary { color: var(--text); background: transparent; }
+    button.danger { color: #fff; background: #a83d4a; border-color: #d86672; }
+    input, select { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; color: var(--text); background: #171729; outline: none; }
+    input:focus, select:focus { border-color: var(--gold); }
+    label { display: grid; gap: 6px; color: var(--muted); font-size: .92rem; }
+    .wrap { width: min(1080px, 100% - 32px); margin: auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--border); }
+    .brand { color: var(--gold-light); font-weight: 850; letter-spacing: .03em; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .muted, .hint { color: var(--muted); }
+    .hint { font-size: .88rem; }
+    main { padding: 28px 0 56px; }
+    .hero { margin: 0 0 22px; }
+    .hero h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+    .hero p { margin: 0; color: var(--muted); }
+    .panel, .inventory-card { border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(145deg, rgba(41,41,68,.96), rgba(31,31,52,.96)); box-shadow: 0 14px 40px rgba(0,0,0,.18); }
+    .panel { padding: 20px; margin-bottom: 18px; }
+    .panel h2 { margin: 0 0 14px; font-size: 1.2rem; }
+    .auth-grid, .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .wide { grid-column: 1 / -1; }
+    .form-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .hidden { display: none !important; }
+    .inventory-list { display: grid; gap: 18px; }
+    .inventory-card { padding: 18px; }
+    .inventory-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+    .inventory-top h3 { margin: 0 0 4px; }
+    .badge { display: inline-block; padding: 4px 9px; border-radius: 999px; color: var(--gold-light); border: 1px solid var(--border); font-size: .85rem; }
+    .counter { color: var(--gold-light); font-weight: 800; white-space: nowrap; }
+    .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+    .slot { position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 86px; padding: 8px; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(12,12,25,.45); text-align: center; overflow-wrap: anywhere; }
+    .slot.filled { border-color: rgba(201,162,39,.45); background: rgba(201,162,39,.08); }
+    .slot-number { color: var(--muted); font-size: .73rem; }
+    .item-name { font-size: .88rem; font-weight: 700; }
+    .item-category { color: var(--gold-light); font-size: .72rem; }
+    .remove-item { position: absolute; top: 4px; right: 4px; padding: 1px 6px; min-width: 25px; font-size: .8rem; border-radius: 7px; }
+    .summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .summary span { padding: 5px 9px; border-radius: 8px; color: var(--muted); background: rgba(255,255,255,.05); font-size: .82rem; }
+    .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .empty-state { padding: 20px; color: var(--muted); text-align: center; }
+    @media (max-width: 620px) {
+      .wrap { width: min(100% - 20px, 1080px); }
+      header { align-items: flex-start; flex-direction: column; }
+      .auth-grid, .form-grid { grid-template-columns: 1fr; }
+      .wide { grid-column: auto; }
+      .panel, .inventory-card { padding: 14px; }
+      .slots { gap: 6px; }
+      .slot { min-height: 76px; padding: 6px 3px; }
+      .item-name { font-size: .76rem; }
+      .item-category { font-size: .65rem; }
+      .inventory-top { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">✦ СИСТЕМА РАНГОВ ЦЕЛИТЕЛЕЙ</div>
+      <div class="header-actions">
+        <span id="session-label" class="muted">Не выполнен вход</span>
+        <a id="admin-link" class="hint" href="#admin-login">Вход администратора</a>
+        <button id="signout-btn" class="secondary hidden" type="button">Выйти</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>Инвентарь целителя</h1>
+        <p>Двадцать ячеек для снаряжения, трав и редких находок.</p>
+      </section>
+
+      <section id="auth-area">
+        <div id="regular-auth" class="panel">
+          <h2>Вход или регистрация</h2>
+          <form id="auth-form" class="auth-grid">
+            <label class="wide">Игровой ник
+              <input id="nickname" maxlength="40" autocomplete="nickname" placeholder="Никнейм" required>
+            </label>
+            <label>Email
+              <input id="email" type="email" autocomplete="email" placeholder="name@example.com" required>
+            </label>
+            <label>Пароль
+              <input id="password" type="password" minlength="6" autocomplete="current-password" required>
+            </label>
+            <label>Ветка
+              <select id="branch">
+                <option>Шаманы</option>
+                <option>Знахари</option>
+              </select>
+            </label>
+            <label>Ранг
+              <select id="rank">
+                <option>I</option><option>II</option><option>III</option>
+                <option>IV</option><option>V</option><option>VI</option>
+              </select>
+            </label>
+            <div class="wide form-actions">
+              <button type="submit" name="mode" value="signin">Войти</button>
+              <button class="secondary" type="submit" name="mode" value="signup">Зарегистрироваться</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="admin-auth" class="panel hidden">
+          <h2>Вход администратора</h2>
+          <form id="admin-form" class="auth-grid">
+            <label>Email
+              <input id="admin-email" type="email" autocomplete="username" required>
+            </label>
+            <label>Пароль учётной записи
+              <input id="admin-password" type="password" autocomplete="current-password" required>
+            </label>
+            <div class="wide form-actions">
+              <button type="submit">Войти как администратор</button>
+              <a href="#" class="hint">Вернуться</a>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section id="app-area" class="hidden">
+        <div id="member-panel" class="panel">
+          <h2>Добавить предмет</h2>
+          <form id="add-item-form" class="form-grid">
+            <label>Название предмета
+              <input id="item-name" maxlength="80" placeholder="Например, лунный кристалл" required>
+            </label>
+            <label>Категория
+              <select id="item-category"></select>
+            </label>
+            <div class="wide form-actions">
+              <button type="submit">Добавить в инвентарь</button>
+            </div>
+          </form>
+          <p class="hint">Посох не занимает ячейку: он есть у каждого по умолчанию.</p>
+        </div>
+
+        <section id="admin-panel" class="panel hidden">
+          <h2>Админ-панель</h2>
+          <form id="admin-give-form" class="form-grid">
+            <label>Участник
+              <select id="admin-participant"></select>
+            </label>
+            <label>Категория предмета
+              <select id="admin-category"></select>
+            </label>
+            <label class="wide">Название предмета
+              <input id="admin-item-name" maxlength="80" required>
+            </label>
+            <div class="wide form-actions">
+              <button type="submit">Выдать предмет</button>
+            </div>
+          </form>
+        </section>
+
+        <div id="inventory-list" class="inventory-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://pknjqlvvyyirbwzqtegk.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_kDGtovkKnYcTQxJFBUpmTw_AXFzEdnu";
+    const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const CATEGORIES = ["Зелья/отвары/мази", "Кристаллы", "Металлы", "Травы", "Свитки", "Амулеты"];
+    let currentUser = null;
+    let isAdmin = false;
+    let currentParticipant = null;
+    let participantsCache = [];
+
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+
+    function showError(error, fallback = "Произошла ошибка.") {
+      console.error(error);
+      alert(error?.message || fallback);
+    }
+
+    function fillCategorySelect(select) {
+      select.innerHTML = CATEGORIES.map(category => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("");
+    }
+
+    fillCategorySelect($("item-category"));
+    fillCategorySelect($("admin-category"));
+
+    function isAdminUser(user) {
+      return user?.app_metadata?.role === "admin";
+    }
+
+    function updateAuthView() {
+      const adminRoute = location.hash === "#admin-login";
+      $("regular-auth").classList.toggle("hidden", adminRoute);
+      $("admin-auth").classList.toggle("hidden", !adminRoute);
+    }
+
+    window.addEventListener("hashchange", updateAuthView);
+    updateAuthView();
+
+    async function ensureParticipant(user) {
+      const { data, error } = await client.from("participants").select("*").eq("id", user.id).maybeSingle();
+      if (error) throw error;
+      if (data) return data;
+
+      const meta = user.user_metadata || {};
+      const nickname = meta.nickname;
+      const branch = meta.branch;
+      const rank = meta.rank;
+
+      if (!nickname || !branch || !rank) throw new Error("Профиль участника не найден.");
+
+      const { data: created, error: insertError } = await client.from("participants").insert({ id: user.id, nickname, branch, rank }).select().single();
+      if (insertError) throw insertError;
+      return created;
+    }
+
+    async function loadApp() {
+      if (!currentUser) {
+        $("auth-area").classList.remove("hidden");
+        $("app-area").classList.add("hidden");
+        $("signout-btn").classList.add("hidden");
+        $("session-label").textContent = "Не выполнен вход";
+        updateAuthView();
+        return;
+      }
+
+      $("auth-area").classList.add("hidden");
+      $("app-area").classList.remove("hidden");
+      $("signout-btn").classList.remove("hidden");
+      $("session-label").textContent = currentUser.email || "Вход выполнен";
+
+      isAdmin = isAdminUser(currentUser);
+      $("admin-panel").classList.toggle("hidden", !isAdmin);
+      $("member-panel").classList.toggle("hidden", isAdmin);
+
+      try {
+        currentParticipant = await ensureParticipant(currentUser);
+        if (isAdmin) await loadAllInventories();
+        else await loadOwnInventory();
+      } catch (error) {
+        showError(error, "Не удалось загрузить данные.");
+      }
+    }
+
+    async function loadOwnInventory() {
+      const { data: participant, error: participantError } = await client.from("participants").select("*").eq("id", currentUser.id).single();
+      if (participantError) throw participantError;
+      currentParticipant = participant;
+
+      const { data: items, error: itemsError } = await client.from("items").select("*").eq("participant_id", currentUser.id).order("id");
+      if (itemsError) throw itemsError;
+      renderInventories([{ participant, items: items || [] }], false);
+    }
+
+    async function loadAllInventories() {
+      const { data: participants, error: participantsError } = await client.from("participants").select("*").order("nickname");
+      if (participantsError) throw participantsError;
+      participantsCache = participants || [];
+
+      const ids = participantsCache.map(person => person.id);
+      let items = [];
+      if (ids.length) {
+        const { data, error } = await client.from("items").select("*").in("participant_id", ids).order("id");
+        if (error) throw error;
+        items = data || [];
+      }
+
+      const grouped = participantsCache.map(participant => ({
+        participant,
+        items: items.filter(item => item.participant_id === participant.id)
+      }));
+
+      renderParticipantOptions();
+      renderInventories(grouped, true);
+    }
+
+    function renderParticipantOptions() {
+      $("admin-participant").innerHTML = participantsCache.map(person =>
+        `<option value="${escapeHtml(person.id)}">${escapeHtml(person.nickname)} — ${escapeHtml(person.branch)}</option>`
+      ).join("");
+    }
+
+    function renderInventories(entries, adminMode) {
+      const container = $("inventory-list");
+      if (!entries.length) {
+        container.innerHTML = '<div class="panel empty-state">Пока нет участников.</div>';
+        return;
+      }
+
+      container.innerHTML = entries.map(({ participant, items }) => {
+        const safeItems = items.slice(0, 20);
+        const slots = Array.from({ length: 20 }, (_, index) => {
+          const item = safeItems[index];
+          if (!item) return `<div class="slot"><span class="slot-number">Ячейка ${index + 1}</span><span class="muted">Пусто</span></div>`;
+
+          const removeButton = (adminMode || participant.id === currentUser.id)
+            ? `<button class="remove-item danger" type="button" title="Удалить предмет" data-delete-item="${escapeHtml(item.id)}">×</button>` : "";
+
+          return `<div class="slot filled">
+            ${removeButton}
+            <span class="slot-number">Ячейка ${index + 1}</span>
+            <span class="item-name">${escapeHtml(item.name)}</span>
+            <span class="item-category">${escapeHtml(item.category)}</span>
+          </div>`;
+        }).join("");
+
+        const summary = CATEGORIES.map(category => {
+          const count = items.filter(item => item.category === category).length;
+          return `<span>${escapeHtml(category)}: ${count}</span>`;
+        }).join("");
+
+        const adminButtons = adminMode ? `
+          <div class="admin-actions">
+            <button class="secondary" type="button" data-clear="${escapeHtml(participant.id)}">Очистить</button>
+            <button class="danger" type="button" data-delete-participant="${escapeHtml(participant.id)}">Удалить</button>
+          </div>` : "";
+
+        return `<article class="inventory-card">
+          <div class="inventory-top">
+            <div>
+              <h3>${escapeHtml(participant.nickname)}</h3>
+              <span class="badge">${escapeHtml(participant.branch)} · Ранг ${escapeHtml(participant.rank)}</span>
+            </div>
+            <div class="counter">Занято ${items.length} / 20</div>
+          </div>
+          <div class="slots">${slots}</div>
+          <div class="summary">${summary}</div>
+          ${adminButtons}
+        </article>`;
+      }).join("");
+    }
+
+    async function addItem(participantId, name, category) {
+      const { count, error: countError } = await client.from("items").select("id", { count: "exact", head: true }).eq("participant_id", participantId);
+      if (countError) throw countError;
+      if (count >= 20) { alert("Инвентарь заполнен (20/20)."); return false; }
+
+      const { error } = await client.from("items").insert({ participant_id: participantId, name: name.trim(), category });
+      if (error) {
+        if (error.message?.includes("Инвентарь заполнен")) { alert("Инвентарь заполнен (20/20)."); return false; }
+        throw error;
+      }
+      return true;
+    }
+
+    $("auth-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const mode = event.submitter?.value || "signin";
+      const email = $("email").value.trim();
+      const password = $("password").value;
+
+      try {
+        if (mode === "signup") {
+          const nickname = $("nickname").value.trim();
+          if (!nickname) throw new Error("Введите игровой ник.");
+          const branch = $("branch").value;
+          const rank = $("rank").value;
+
+          const { data, error } = await client.auth.signUp({ email, password, options: { data: { nickname, branch, rank } } });
+          if (error) throw error;
+
+          if (data.session) {
+            currentUser = data.user;
+            await loadApp();
+          } else {
+            alert("Регистрация успешна! Теперь войдите (если включено подтверждение почты, проверьте Email).");
+            location.hash = ""; 
+          }
+        } else {
+          const { data, error } = await client.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          currentUser = data.user;
+          await loadApp();
+        }
+      } catch (error) {
+        showError(error, "Ошибка входа или регистрации.");
+      }
+    });
+
+    $("admin-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const { data, error } = await client.auth.signInWithPassword({ email: $("admin-email").value.trim(), password: $("admin-password").value });
+        if (error) throw error;
+        if (!isAdminUser(data.user)) {
+          await client.auth.signOut();
+          currentUser = null;
+          alert("Эта учётная запись не имеет прав администратора.");
+          return;
+        }
+        currentUser = data.user;
+        location.hash = "";
+        await loadApp();
+      } catch (error) {
+        showError(error, "Неверный Email или пароль.");
+      }
+    });
+
+    $("add-item-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const name = $("item-name").value.trim();
+      const category = $("item-category").value;
+      if (!name || !currentParticipant) return;
+
+      try {
+        if (await addItem(currentUser.id, name, category)) {
+          $("item-name").value = "";
+          await loadOwnInventory();
+        }
+      } catch (error) { showError(error, "Ошибка добавления."); }
+    });
+
+    $("admin-give-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const participantId = $("admin-participant").value;
+      const name = $("admin-item-name").value.trim();
+      const category = $("admin-category").value;
+
+      if (!participantId || !name) return alert("Выберите участника и введите название.");
+
+      try {
+        if (await addItem(participantId, name, category)) {
+          $("admin-item-name").value = "";
+          await loadAllInventories();
+        }
+      } catch (error) { showError(error, "Ошибка выдачи."); }
+    });
+
+    $("inventory-list").addEventListener("click", async (event) => {
+      const itemButton = event.target.closest("[data-delete-item]");
+      const clearButton = event.target.closest("[data-clear]");
+      const participantButton = event.target.closest("[data-delete-participant]");
+
+      try {
+        if (itemButton) {
+          if (!confirm("Удалить предмет?")) return;
+          const { error } = await client.from("items").delete().eq("id", itemButton.dataset.deleteItem);
+          if (error) throw error;
+          if (isAdmin) await loadAllInventories(); else await loadOwnInventory();
+        }
+        if (clearButton) {
+          if (!confirm("Очистить инвентарь участника?")) return;
+          const { error } = await client.from("items").delete().eq("participant_id", clearButton.dataset.clear);
+          if (error) throw error;
+          await loadAllInventories();
+        }
+        if (participantButton) {
+          if (!confirm("Удалить участника?")) return;
+          const pid = participantButton.dataset.deleteParticipant;
+          await client.from("items").delete().eq("participant_id", pid);
+          await client.from("participants").delete().eq("id", pid);
+          await loadAllInventories();
+        }
+      } catch (error) { showError(error, "Операция не выполнена."); }
+    });
+
+    $("signout-btn").addEventListener("click", async () => {
+      await client.auth.signOut();
+      currentUser = null;
+      await loadApp();
+    });
+
+    client.auth.onAuthStateChange((_event, session) => {
+      currentUser = session?.user || null;
+      loadApp();
+    });
+
+    (async function init() {
+      const { data } = await client.auth.getSession();
+      currentUser = data.session?.user || null;
+      await loadApp();
+    })();
+  </script>
+</body>
+</html>
