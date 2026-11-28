@@ -111,7 +111,7 @@
 
       <div class="tabs hidden" id="main-tabs">
         <button class="tab-btn active" onclick="switchTab('tab-inv', this)">📦 Инвентарь</button>
-        <button class="tab-btn" onclick="switchTab('tab-catalog', this)">📖 Справочник зелий</button>
+        <button class="tab-btn" onclick="switchTab('tab-catalog', this)">📖 Справочник</button>
       </div>
 
       <section id="auth-area">
@@ -167,7 +167,7 @@
         <!-- Вкладка 1: Инвентарь -->
         <div id="tab-inv">
           <div id="member-panel" class="panel">
-            <h2>Добавить предмет</h2>
+            <h2>Добавить предмет вручную</h2>
             <form id="add-item-form" class="form-grid-3">
               <label>Название предмета
                 <input id="item-name" maxlength="80" placeholder="Например, лунный кристалл" required>
@@ -208,11 +208,11 @@
           <div id="inventory-list" class="inventory-list"></div>
         </div>
 
-        <!-- Вкладка 2: Справочник зелий (Статический список) -->
+        <!-- Вкладка 2: Справочник -->
         <div id="tab-catalog" class="hidden">
           <div class="panel">
-            <h2>📖 Справочник зелий, мазей и отваров</h2>
-            <p class="hint" style="margin-bottom: 15px;">Нажмите на предмет, чтобы прочитать его состав и свойства.</p>
+            <h2>📖 Справочник зелий и ингредиентов</h2>
+            <p class="hint" style="margin-bottom: 15px;">Нажмите на предмет, чтобы прочитать его состав, или чтобы добавить его себе в инвентарь.</p>
             <div id="catalog-list" class="catalog-grid"></div>
           </div>
         </div>
@@ -220,12 +220,13 @@
     </main>
   </div>
 
-  <!-- Модальное окно для просмотра деталей -->
+  <!-- Модальное окно -->
   <div id="item-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-content">
       <button class="modal-close" onclick="document.getElementById('item-modal').style.display='none'">×</button>
       <h3 id="modal-title"></h3>
       <div id="modal-body"></div>
+      <div id="modal-action" style="margin-top: 20px; text-align: center;"></div>
     </div>
   </div>
 
@@ -234,8 +235,9 @@
     const SUPABASE_ANON_KEY = "sb_publishable_kDGtovkKnYcTQxJFBUpmTw_AXFzEdnu";
     const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // БАЗА ЗНАНИЙ (Все зелья из документа)
+    // СПРАВОЧНИК (Зелья + Ингредиенты)
     const CATALOG = [
+      // --- ЗЕЛЬЯ ---
       { name: "Икотное зелье", cat: "Зелья/отвары/мази", desc: "Зелье для вызова икоты.", ingredients: "сушеная мандрагора, крошечные глаза светлячков, спирт", effects: "Вызывает икоту. Если плохо перемешать, может длиться сутками." },
       { name: "Перцовое зелье", cat: "Зелья/отвары/мази", desc: "Согревающее зелье (противопростудное).", ingredients: "чеснок, цветы ромашки, чистая родниковая вода, перец острый", effects: "Согревает, лечит простуду. Побочка: дым из ушей и носа." },
       { name: "Противоожоговая мазь", cat: "Зелья/отвары/мази", desc: "Лечит ожоги любой степени.", ingredients: "экстракт подснежника, корень шиповника, мухомор, яд Полины", effects: "Полное исцеление ожогов. Побочек нет." },
@@ -256,7 +258,24 @@
       { name: "Эликсир доктора Илиоса", cat: "Зелья/отвары/мази", desc: "Лечебная мазь.", ingredients: "Листья алоэ, родниковая вода, пиявки, лепестки цветов", effects: "Лечит различные раны." },
       { name: "Зелье Разума", cat: "Зелья/отвары/мази", desc: "Дает провидческие способности.", ingredients: "Кровь светлячка, порошок из когтей кошки, одуванчики", effects: "Провидение и телекинез (10 мин)." },
       { name: "Настойка кракена", cat: "Зелья/отвары/мази", desc: "Настой щупалец кракена.", ingredients: "щупальца кракена", effects: "Защита от заклинаний и проклятий." },
-      { name: "Аконитный яд", cat: "Зелья/отвары/мази", desc: "Яд на дыхание и кожу.", ingredients: "ягоды черники, лисички, настой аконита", effects: "Отравление." }
+      { name: "Аконитный яд", cat: "Зелья/отвары/мази", desc: "Яд на дыхание и кожу.", ingredients: "ягоды черники, лисички, настой аконита", effects: "Отравление." },
+      
+      // --- ИНГРЕДИЕНТЫ (Травы и мешочки) ---
+      { name: "Сушеная мандрагора", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Глаза светлячков", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Чеснок", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Ромашка", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Острый перец", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Экстракт подснежника", cat: "Ингредиенты (мешочки)", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
+      { name: "Корень шиповника", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Мухомор", cat: "Травы (Ингредиенты)", desc: "Гриб для зелий.", ingredients: "-", effects: "-" },
+      { name: "Кора ели", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Крылья летучей мыши", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Печень лягушки", cat: "Ингредиенты (мешочки)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Крапива", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Пещерные грибы", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      { name: "Кровь кролика", cat: "Ингредиенты (мешочки)", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
+      { name: "Утренняя роса", cat: "Ингредиенты (мешочки)", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" }
     ];
 
     const CATEGORIES = ["Зелья/отвары/мази", "Свитки", "Амулеты", "Кристаллы", "Металлы", "Пустые колбы", "Травы (Ингредиенты)", "Ингредиенты (мешочки)"];
@@ -266,7 +285,7 @@
     let isAdmin = false;
     let currentParticipant = null;
     let participantsCache = [];
-    let allItemsCache = []; // Нужен для просмотра инфы из инвентаря
+    let allItemsCache = [];
 
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -317,11 +336,32 @@
       $("modal-title").textContent = item.name;
       $("modal-body").innerHTML = `
         <p><span class="label">Тип:</span> ${escapeHtml(item.cat)}</p>
-        <p><span class="label">Описание:</span> ${escapeHtml(item.desc)}</p>
-        <p><span class="label">Состав:</span> ${escapeHtml(item.ingredients)}</p>
-        <p><span class="label">Свойства:</span> ${escapeHtml(item.effects)}</p>
+        <p><span class="label">Описание/Свойства:</span> ${escapeHtml(item.effects)}</p>
+        ${item.ingredients !== "-" ? `<p><span class="label">Состав:</span> ${escapeHtml(item.ingredients)}</p>` : ''}
       `;
+      
+      // Добавляем кнопку действия, только если мы залогинены (не админ, так как админ выдает через панель)
+      if (currentUser && !isAdmin) {
+        $("modal-action").innerHTML = `<button onclick="quickAdd('${escapeHtml(item.name)}', '${escapeHtml(item.cat)}')">➕ Добавить себе в инвентарь</button>`;
+      } else {
+        $("modal-action").innerHTML = "";
+      }
+      
       $("item-modal").style.display = "flex";
+    }
+
+    async function quickAdd(name, cat) {
+      if (!currentUser) return;
+      try {
+        // Если предмет складывается, добавляем 1 шт. Если нет - 1 шт.
+        if (await addItem(currentUser.id, name, cat, 1)) {
+          $("item-modal").style.display = "none";
+          await loadOwnInventory();
+          alert(`"${name}" успешно добавлено в инвентарь!`);
+        }
+      } catch (error) {
+        showError(error, "Не удалось добавить.");
+      }
     }
 
     function isAdminUser(user) {
@@ -392,7 +432,7 @@
 
       const { data: parts } = await client.from("participants").select("*");
       participantsCache = parts || [];
-      allItemsCache = items || []; // для модалки
+      allItemsCache = items || []; 
 
       renderInventories([{ participant, items: items || [] }], false);
     }
@@ -404,7 +444,7 @@
 
       const { data: items, error: iError } = await client.from("items").select("*").order("id");
       if (iError) throw iError;
-      allItemsCache = items || []; // для модалки
+      allItemsCache = items || []; 
 
       const grouped = participantsCache.map(p => ({
         participant: p,
@@ -479,6 +519,7 @@
         <p><span class="label">Количество:</span> ${item.quantity || 1}</p>
         <p><span class="label">Владелец:</span> ${escapeHtml(owner ? owner.nickname : "Неизвестно")}</p>
       `;
+      $("modal-action").innerHTML = ""; // Убираем кнопку добавления из инфо-окна инвентаря
       $("item-modal").style.display = "flex";
     }
 
