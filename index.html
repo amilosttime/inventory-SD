@@ -63,9 +63,17 @@
     .remove-item { position: absolute; top: 4px; right: 4px; padding: 1px 6px; min-width: 25px; font-size: .8rem; border-radius: 7px; }
     .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .empty-state { padding: 20px; color: var(--muted); text-align: center; }
+    
+    /* Стили для справочника */
+    .catalog-filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+    .filter-btn { background: transparent; color: var(--text); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: normal; transition: 0.2s; }
+    .filter-btn:hover { border-color: var(--gold); }
+    .filter-btn.active { background: var(--gold); color: #171724; font-weight: bold; border-color: var(--gold); }
+    
     .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
     .catalog-card { background: rgba(12,12,25,.45); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; transition: .15s;}
     .catalog-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+    
     .modal-bg { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); display:none; align-items:center; justify-content:center; z-index:1000; }
     .modal-content { background:var(--panel); padding:25px; border-radius:12px; width:90%; max-width:500px; text-align:left; border:1px solid var(--gold); position:relative; max-height: 80vh; overflow-y:auto;}
     .modal-close { position:absolute; top:10px; right:15px; cursor:pointer; color:var(--danger); font-size:24px; background:none; border:none; padding:0;}
@@ -211,8 +219,12 @@
         <!-- Вкладка 2: Справочник -->
         <div id="tab-catalog" class="hidden">
           <div class="panel">
-            <h2>📖 Справочник зелий и ингредиентов</h2>
-            <p class="hint" style="margin-bottom: 15px;">Нажмите на предмет, чтобы прочитать его состав, или чтобы добавить его себе в инвентарь.</p>
+            <h2>📖 Справочник</h2>
+            <p class="hint" style="margin-bottom: 15px;">Выберите категорию, нажмите на предмет, чтобы прочитать описание или добавить его себе.</p>
+            
+            <!-- Фильтры по категориям -->
+            <div class="catalog-filters" id="catalog-filters"></div>
+            
             <div id="catalog-list" class="catalog-grid"></div>
           </div>
         </div>
@@ -235,7 +247,11 @@
     const SUPABASE_ANON_KEY = "sb_publishable_kDGtovkKnYcTQxJFBUpmTw_AXFzEdnu";
     const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // СПРАВОЧНИК (Зелья + Ингредиенты)
+    // Категории предметов
+    const CATEGORIES = ["Зелья/отвары/мази", "Свитки", "Амулеты", "Кристаллы", "Металлы", "Пустые колбы", "Травы (Ингредиенты)", "Ингредиенты (мешочки)"];
+    const STACKABLE = ["Травы (Ингредиенты)", "Ингредиенты (мешочки)"];
+
+    // БАЗА ЗНАНИЙ (Справочник)
     const CATALOG = [
       // --- ЗЕЛЬЯ ---
       { name: "Икотное зелье", cat: "Зелья/отвары/мази", desc: "Зелье для вызова икоты.", ingredients: "сушеная мандрагора, крошечные глаза светлячков, спирт", effects: "Вызывает икоту. Если плохо перемешать, может длиться сутками." },
@@ -260,32 +276,39 @@
       { name: "Настойка кракена", cat: "Зелья/отвары/мази", desc: "Настой щупалец кракена.", ingredients: "щупальца кракена", effects: "Защита от заклинаний и проклятий." },
       { name: "Аконитный яд", cat: "Зелья/отвары/мази", desc: "Яд на дыхание и кожу.", ingredients: "ягоды черники, лисички, настой аконита", effects: "Отравление." },
       
-      // --- ИНГРЕДИЕНТЫ (Травы и мешочки) ---
+      // --- ИНГРЕДИЕНТЫ (Травы) ---
       { name: "Сушеная мандрагора", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Глаза светлячков", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Чеснок", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Ромашка", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Острый перец", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
-      { name: "Экстракт подснежника", cat: "Ингредиенты (мешочки)", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
       { name: "Корень шиповника", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Мухомор", cat: "Травы (Ингредиенты)", desc: "Гриб для зелий.", ingredients: "-", effects: "-" },
       { name: "Кора ели", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
-      { name: "Крылья летучей мыши", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
-      { name: "Печень лягушки", cat: "Ингредиенты (мешочки)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Крапива", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Пещерные грибы", cat: "Травы (Ингредиенты)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      
+      // --- ИНГРЕДИЕНТЫ (Мешочки/Жидкости) ---
+      { name: "Экстракт подснежника", cat: "Ингредиенты (мешочки)", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
+      { name: "Печень лягушки", cat: "Ингредиенты (мешочки)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Кровь кролика", cat: "Ингредиенты (мешочки)", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
-      { name: "Утренняя роса", cat: "Ингредиенты (мешочки)", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" }
+      { name: "Утренняя роса", cat: "Ингредиенты (мешочки)", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
+      { name: "Крылья летучей мыши", cat: "Ингредиенты (мешочки)", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
+      
+      // --- ПРОЧЕЕ (Колбы, свитки и тд.) ---
+      { name: "Пустая колба", cat: "Пустые колбы", desc: "Стеклянная колба для зелий.", ingredients: "-", effects: "-" },
+      { name: "Пустой мешочек", cat: "Ингредиенты (мешочки)", desc: "Мешочек для трав.", ingredients: "-", effects: "-" },
+      { name: "Чистый свиток", cat: "Свитки", desc: "Свиток для заклинаний.", ingredients: "-", effects: "-" },
+      { name: "Кристалл маны", cat: "Кристаллы", desc: "Источник магии.", ingredients: "-", effects: "-" },
+      { name: "Железный слиток", cat: "Металлы", desc: "Металл для крафта.", ingredients: "-", effects: "-" }
     ];
-
-    const CATEGORIES = ["Зелья/отвары/мази", "Свитки", "Амулеты", "Кристаллы", "Металлы", "Пустые колбы", "Травы (Ингредиенты)", "Ингредиенты (мешочки)"];
-    const STACKABLE = ["Травы (Ингредиенты)", "Ингредиенты (мешочки)"];
 
     let currentUser = null;
     let isAdmin = false;
     let currentParticipant = null;
     let participantsCache = [];
     let allItemsCache = [];
+    let activeFilter = "Все";
 
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -322,13 +345,39 @@
     toggleQuantityInput("item-category", "item-quantity");
     toggleQuantityInput("admin-category", "admin-item-quantity");
 
-    function renderCatalog() {
-      $("catalog-list").innerHTML = CATALOG.map((item, index) => `
-        <div class="catalog-card" onclick="showCatalogInfo(${index})">
-          <strong>${escapeHtml(item.name)}</strong>
-          <br><small class="item-category">${escapeHtml(item.cat)}</small>
-        </div>
+    // ФИЛЬТРЫ ДЛЯ СПРАВОЧНИКА
+    function renderFilters() {
+      const filterContainer = $("catalog-filters");
+      const allCats = ["Все", ...new Set(CATALOG.map(i => i.cat))];
+      
+      filterContainer.innerHTML = allCats.map(cat => `
+        <button class="filter-btn ${activeFilter === cat ? 'active' : ''}" 
+                onclick="setFilter('${escapeHtml(cat)}')">
+          ${escapeHtml(cat)}
+        </button>
       `).join("");
+    }
+
+    function setFilter(cat) {
+      activeFilter = cat;
+      renderFilters();
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const filtered = activeFilter === "Все" 
+        ? CATALOG 
+        : CATALOG.filter(i => i.cat === activeFilter);
+
+      $("catalog-list").innerHTML = filtered.map((item, index) => {
+        const originalIndex = CATALOG.findIndex(i => i.name === item.name && i.cat === item.cat);
+        return `
+          <div class="catalog-card" onclick="showCatalogInfo(${originalIndex})">
+            <strong>${escapeHtml(item.name)}</strong>
+            <br><small class="item-category">${escapeHtml(item.cat)}</small>
+          </div>
+        `;
+      }).join("");
     }
 
     function showCatalogInfo(index) {
@@ -340,7 +389,6 @@
         ${item.ingredients !== "-" ? `<p><span class="label">Состав:</span> ${escapeHtml(item.ingredients)}</p>` : ''}
       `;
       
-      // Добавляем кнопку действия, только если мы залогинены (не админ, так как админ выдает через панель)
       if (currentUser && !isAdmin) {
         $("modal-action").innerHTML = `<button onclick="quickAdd('${escapeHtml(item.name)}', '${escapeHtml(item.cat)}')">➕ Добавить себе в инвентарь</button>`;
       } else {
@@ -353,7 +401,6 @@
     async function quickAdd(name, cat) {
       if (!currentUser) return;
       try {
-        // Если предмет складывается, добавляем 1 шт. Если нет - 1 шт.
         if (await addItem(currentUser.id, name, cat, 1)) {
           $("item-modal").style.display = "none";
           await loadOwnInventory();
@@ -519,7 +566,7 @@
         <p><span class="label">Количество:</span> ${item.quantity || 1}</p>
         <p><span class="label">Владелец:</span> ${escapeHtml(owner ? owner.nickname : "Неизвестно")}</p>
       `;
-      $("modal-action").innerHTML = ""; // Убираем кнопку добавления из инфо-окна инвентаря
+      $("modal-action").innerHTML = ""; 
       $("item-modal").style.display = "flex";
     }
 
@@ -703,6 +750,7 @@
       const { data } = await client.auth.getSession();
       currentUser = data.session?.user || null;
       await loadApp();
+      renderFilters();
       renderCatalog();
     })();
   </script>
