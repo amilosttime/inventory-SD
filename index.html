@@ -127,7 +127,7 @@
 
       <div class="tabs hidden" id="main-tabs">
         <button class="tab-btn active" onclick="switchTab('tab-inv', this)">📦 Инвентарь</button>
-        <button class="tab-btn" onclick="switchTab('tab-catalog', this)">📖 Справочник (Добавить предмет)</button>
+        <button class="tab-btn" onclick="switchTab('tab-catalog', this)">📖 Справочник (Выдача предметов)</button>
       </div>
 
       <section id="auth-area">
@@ -182,15 +182,15 @@
       <section id="app-area" class="hidden">
         <!-- Вкладка 1: Инвентарь -->
         <div id="tab-inv">
-          <!-- Убрали форму и админ-панель, оставили только список инвентарей -->
+          <!-- Только список инвентарей участников -->
           <div id="inventory-list" class="inventory-list"></div>
         </div>
 
         <!-- Вкладка 2: Справочник -->
         <div id="tab-catalog" class="hidden">
           <div class="panel">
-            <h2>📖 Справочник</h2>
-            <p class="hint" style="margin-bottom: 15px;">Выберите предмет, чтобы прочитать описание. Оттуда же можно добавить его в инвентарь.</p>
+            <h2>📖 Справочник предметов</h2>
+            <p class="hint" style="margin-bottom: 15px;">Выберите предмет из списка ниже. В открывшемся окне вы сможете прочитать описание и выдать его участнику (или добавить себе).</p>
             
             <div class="catalog-filters" id="catalog-filters"></div>
             
@@ -382,17 +382,19 @@
         ${item.ingredients !== "-" ? `<p><span class="label">Состав:</span> ${escapeHtml(item.ingredients)}</p>` : ''}
       `;
       
-      // Если это админ, показываем выбор игрока. Если обычный игрок - просто кнопка "Добавить себе"
+      // Админ видит список участников и кнопку выдачи
       if (currentUser && isAdmin) {
         let playerOptions = participantsCache.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nickname)}</option>`).join('');
         $("modal-action").innerHTML = `
-          <div style="margin-bottom: 10px;">
-            <label style="text-align: left; margin-bottom: 5px;">Кому выдать?</label>
-            <select id="give-to-player" style="margin-bottom: 10px;">${playerOptions}</select>
+          <div style="margin-bottom: 10px; text-align: left;">
+            <label style="margin-bottom: 5px; display: block;">Кому выдать?</label>
+            <select id="give-to-player" style="margin-bottom: 10px; width: 100%;">${playerOptions}</select>
           </div>
           <button onclick="quickAddAdmin()" style="width: 100%;">➕ Выдать предмет</button>
         `;
-      } else if (currentUser) {
+      } 
+      // Обычный игрок видит кнопку "Добавить себе"
+      else if (currentUser) {
         $("modal-action").innerHTML = `<button onclick="quickAdd('${escapeHtml(item.name)}', '${escapeHtml(item.cat)}')">➕ Добавить себе в инвентарь</button>`;
       } else {
         $("modal-action").innerHTML = "";
@@ -419,7 +421,7 @@
       try {
         if (await addItem(targetId, currentCatalogItem.name, currentCatalogItem.cat, 1)) {
           $("item-modal").style.display = "none";
-          await loadAllInventories(); // Обновляем список
+          await loadAllInventories();
           alert("Предмет успешно выдан!");
         }
       } catch (error) {
