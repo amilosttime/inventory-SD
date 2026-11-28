@@ -333,4 +333,288 @@
       `).join("");
     }
 
-    function setFilter(cat) { activeFilter = cat; renderFilters(); renderCatalog
+    function setFilter(cat) { activeFilter = cat; renderFilters(); renderCatalog(); }
+
+    function renderCatalog() {
+      const filtered = activeFilter === "Все" ? CATALOG : CATALOG.filter(i => i.cat === activeFilter);
+      $("catalog-list").innerHTML = filtered.map((item) => {
+        const originalIndex = CATALOG.findIndex(i => i.name === item.name && i.cat === item.cat);
+        return `
+          <div class="catalog-card" onclick="showCatalogInfo(${originalIndex})">
+            <div class="catalog-visual">${getItemVisual(item.name, item.cat)}</div>
+            <div><strong>${escapeHtml(item.name)}</strong><br><small class="item-category" style="color: var(--muted)">${escapeHtml(item.cat)}</small></div>
+          </div>`;
+      }).join("");
+    }
+
+    function showCatalogInfo(index) {
+      currentCatalogItem = CATALOG[index];
+      const item = currentCatalogItem;
+      const isStack = STACKABLE.includes(item.cat);
+      
+      $("modal-title").innerHTML = `<div class="modal-visual">${getItemVisual(item.name, item.cat)}</div> ${escapeHtml(item.name)}`;
+      $("modal-body").innerHTML = `
+        <p><span class="label">Тип:</span> ${escapeHtml(item.cat)}</p>
+        <p><span class="label">Описание:</span> ${escapeHtml(item.desc)}</p>
+        ${item.effects !== "-" ? `<p><span class="label">Свойства:</span> ${escapeHtml(item.effects)}</p>` : ''}
+        ${item.ingredients !== "-" ? `<p><span class="label">Состав:</span> ${escapeHtml(item.ingredients)}</p>` : ''}
+      `;
+      
+      let qtyInputHtml = '';
+      if (isStack) {
+        let options = '';
+        for(let i=1; i<=5; i++) options += `<option value="${i}">${i} шт.</option>`;
+        qtyInputHtml = `<div style="margin-top: 15px; text-align: left;"><label style="margin-bottom: 5px; display: block; color: var(--muted);">Количество:</label><select id="give-quantity" style="width: 100%;">${options}</select></div>`;
+      }
+
+      if (currentUser && isAdmin) {
+        let playerOptions = participantsCache.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nickname)}</option>`).join('');
+        $("modal-action").innerHTML = `
+          <div style="margin-bottom: 10px; text-align: left;">
+            <label style="margin-bottom: 5px; display: block; color: var(--muted);">Кому выдать?</label>
+            <select id="give-to-player" style="margin-bottom: 10px; width: 100%;">${playerOptions}</select>
+            ${qtyInputHtml}
+          </div>
+          <button onclick="quickAddAdmin()" style="width: 100%;">➕ Выдать предмет</button>
+        `;
+      } else if (currentUser) {
+        $("modal-action").innerHTML = `${qtyInputHtml}<button onclick="quickAdd('${escapeHtml(item.name)}', '${escapeHtml(item.cat)}')" style="width: 100%; margin-top: 10px;">➕ Добавить себе в инвентарь</button>`;
+      } else {
+        $("modal-action").innerHTML = "";
+      }
+      $("item-modal").style.display = "flex";
+    }
+
+    async function quickAdd(name, cat) {
+      if (!currentUser) return;
+      const qtySelect = $("give-quantity");
+      const qty = qtySelect ? parseInt(qtySelect.value) : 1;
+      try {
+        if (await addItem(currentUser.id, name, cat, qty)) {
+          $("item-modal").style.display = "none";
+          await loadOwnInventory();
+        }
+      } catch (error) { showError(error, "Не удалось добавить."); }
+    }
+
+    async function quickAddAdmin() {
+      if (!currentUser || !isAdmin || !currentCatalogItem) return;
+      const targetId = $("give-to-player").value;
+      const qtySelect = $("give-quantity");
+      const qty = qtySelect ? parseInt(qtySelect.value) : 1;
+      try {
+        if (await addItem(targetId, currentCatalogItem.name, currentCatalogItem.cat, qty)) {
+          $("item-modal").style.display = "none";
+          await loadAllInventories();
+          alert("Предмет успешно выдан!");
+        }
+      } catch (error) { showError(error, "Не удалось выдать предмет."); }
+    }
+
+    function isAdminUser(user) {
+      return user?.user_metadata?.nickname?.toLowerCase() === ADMIN_LOGIN.toLowerCase();
+    }
+
+    function updateAuthView() {
+      const adminRoute = location.hash === "#admin-login";
+      $("regular-auth").classList.toggle("hidden", adminRoute);
+      $("admin-auth").classList.toggle("hidden", !adminRoute);
+    }
+
+    window.addEventListener("hashchange", updateAuthView);
+    updateAuthView();
+
+    async function ensureParticipant(user) {
+      const { data, error } = await client.from("participants").select("*").eq("id", user.id).maybeSingle();
+      if (error) throw error;
+      if (data) return data;
+      const meta = user.user_metadata || {};
+      if (!meta.nickname) throw new Error("Профиль не найден.");
+      const { data: created, error: insertError } = await client.from("participants").insert({ 
+        id: user.id, nickname: meta.nickname, branch: meta.branch, rank: meta.rank 
+      }).select().single();
+      if (insertError) throw insertError;
+      return created;
+    }
+
+    async function loadApp() {
+      if (!currentUser) {
+        $("auth-area").classList.remove("hidden"); $("app-area").classList.add("hidden");
+        $("main-tabs").classList.add("hidden"); $("signout-btn").classList.add("hidden");
+        $("session-label").textContent = "Не выполнен вход";
+        updateAuthView(); return;
+      }
+      $("auth-area").classList.add("hidden"); $("app-area").classList.remove("hidden");
+      $("main-tabs").classList.remove("hidden"); $("signout-btn").classList.remove("hidden");
+      $("session-label").textContent = currentUser.user_metadata.nickname || currentUser.email;
+      isAdmin = isAdminUser(currentUser);
+
+      try {
+        currentParticipant = await ensureParticipant(currentUser);
+        if (isAdmin) await loadAllInventories();
+        else await loadOwnInventory();
+      } catch (error) { showError(error, "Не удалось загрузить данные."); }
+    }
+
+    async function loadOwnInventory() {
+      const { data: participant, error: pError } = await client.from("participants").select("*").eq("id", currentUser.id).single();
+      if (pError) throw pError;
+      const { data: items, error: iError } = await client.from("items").select("*").eq("participant_id", currentUser.id).order("id");
+      if (iError) throw iError;
+      const { data: parts } = await client.from("participants").select("*");
+      participantsCache = parts || [];
+      allItemsCache = items || []; 
+      renderInventories([{ participant, items: items || [] }], false);
+    }
+
+    async function loadAllInventories() {
+      const { data: participants, error: pError } = await client.from("participants").select("*").order("nickname");
+      if (pError) throw pError;
+      participantsCache = participants || [];
+      const { data: items, error: iError } = await client.from("items").select("*").order("id");
+      if (iError) throw iError;
+      allItemsCache = items || []; 
+      const grouped = participantsCache.map(p => ({ participant: p, items: allItemsCache.filter(i => i.participant_id === p.id) }));
+      renderInventories(grouped, true);
+    }
+
+    function renderInventories(entries, adminMode) {
+      const container = $("inventory-list");
+      if (!entries.length) { container.innerHTML = '<div class="panel empty-state">Пока нет участников.</div>'; return; }
+
+      container.innerHTML = entries.map(({ participant, items }) => {
+        const slots = Array.from({ length: 20 }, (_, index) => {
+          const item = items[index];
+          if (!item) return `<div class="slot"><span class="slot-number">${index + 1}</span><span class="muted">Пусто</span></div>`;
+          const removeButton = (adminMode || participant.id === currentUser.id) ? `<button class="remove-item danger" type="button" data-delete-item="${escapeHtml(item.id)}">×</button>` : "";
+          const qtyDisplay = item.quantity > 1 ? `<span class="item-quantity">x${item.quantity}</span>` : "";
+          return `<div class="slot filled" onclick="showItemInfo('${escapeHtml(item.id)}')">
+            ${removeButton}<span class="slot-number">${index + 1}</span>${getItemVisual(item.name, item.category)}
+            <span class="item-name">${escapeHtml(item.name)}</span>${qtyDisplay}
+          </div>`;
+        }).join("");
+        const adminButtons = adminMode ? `
+          <div class="admin-actions">
+            <button class="secondary" type="button" data-clear="${escapeHtml(participant.id)}">Очистить инвентарь</button>
+            <button class="danger" type="button" data-delete-participant="${escapeHtml(participant.id)}">Забанить / Удалить</button>
+          </div>` : "";
+        return `<article class="inventory-card">
+          <div class="inventory-top">
+            <div><h3>${escapeHtml(participant.nickname)}</h3><span class="badge">${escapeHtml(participant.branch)} · Ранг ${escapeHtml(participant.rank)}</span></div>
+            <div class="counter">Занято ${items.length} / 20</div>
+          </div>
+          <div class="slots">${slots}</div>${adminButtons}
+        </article>`;
+      }).join("");
+    }
+
+    function showItemInfo(itemId) {
+      const item = allItemsCache.find(i => i.id.toString() === itemId.toString());
+      if (!item) return;
+      const owner = participantsCache.find(p => p.id === item.participant_id);
+      $("modal-title").innerHTML = `<div class="modal-visual">${getItemVisual(item.name, item.category)}</div> ${escapeHtml(item.name)}`;
+      $("modal-body").innerHTML = `<p><span class="label">Категория:</span> ${escapeHtml(item.category)}</p><p><span class="label">Количество:</span> ${item.quantity || 1}</p><p><span class="label">Владелец:</span> ${escapeHtml(owner ? owner.nickname : "Неизвестно")}</p>`;
+      $("modal-action").innerHTML = ""; 
+      $("item-modal").style.display = "flex";
+    }
+
+    async function addItem(participantId, name, category, quantity) {
+      const isStackable = STACKABLE.includes(category);
+      if (isStackable) {
+        const { data: existing, error: exError } = await client.from("items").select("*").eq("participant_id", participantId).eq("name", name.trim()).eq("category", category).limit(1);
+        if (exError) throw exError;
+        if (existing && existing.length > 0) {
+          const item = existing[0];
+          const currentQty = item.quantity || 1;
+          if (currentQty + quantity > 5) { alert(`В стопке "${item.name}" уже ${currentQty} шт. Максимум 5.`); return false; }
+          const { error: updError } = await client.from("items").update({ quantity: currentQty + quantity }).eq("id", item.id);
+          if (updError) throw updError; return true;
+        }
+      }
+      const { count, error: countError } = await client.from("items").select("id", { count: "exact", head: true }).eq("participant_id", participantId);
+      if (countError) throw countError;
+      if (count >= 20) { alert("Инвентарь заполнен (20/20)."); return false; }
+      const { error } = await client.from("items").insert({ participant_id: participantId, name: name.trim(), category: category, quantity: quantity });
+      if (error) throw error; return true;
+    }
+
+    $("auth-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const mode = event.submitter?.value || "signin";
+      const nickname = $("nickname").value.trim();
+      const password = $("password").value;
+      const fakeEmail = nickname.toLowerCase() + FAKE_EMAIL_DOMAIN;
+
+      try {
+        if (mode === "signup") {
+          if (!nickname) throw new Error("Введите логин.");
+          const branch = $("branch").value;
+          const rank = $("rank").value;
+          const { data, error } = await client.auth.signUp({ 
+            email: fakeEmail, password: password, options: { data: { nickname, branch, rank } } 
+          });
+          if (error) throw error;
+          if (data.session) { currentUser = data.user; await loadApp(); } 
+          else { alert("Регистрация успешна! Теперь войдите."); location.hash = ""; }
+        } else {
+          const { data, error } = await client.auth.signInWithPassword({ email: fakeEmail, password });
+          if (error) throw error;
+          currentUser = data.user; await loadApp();
+        }
+      } catch (error) { showError(error, "Ошибка входа. Проверьте логин и пароль."); }
+    });
+
+    $("admin-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const nickname = $("admin-email").value.trim();
+      const password = $("admin-password").value;
+      const fakeEmail = nickname.toLowerCase() + FAKE_EMAIL_DOMAIN;
+      try {
+        const { data, error } = await client.auth.signInWithPassword({ email: fakeEmail, password });
+        if (error) throw error;
+        if (!isAdminUser(data.user)) { await client.auth.signOut(); alert("Этот аккаунт не имеет прав администратора."); return; }
+        currentUser = data.user; location.hash = ""; await loadApp();
+      } catch (error) { showError(error, "Неверный логин или пароль."); }
+    });
+
+    $("inventory-list").addEventListener("click", async (event) => {
+      if (event.target.closest("[data-delete-item]")) {
+        const itemButton = event.target.closest("[data-delete-item]");
+        if (!confirm("Удалить предмет?")) return;
+        try {
+          const { error } = await client.from("items").delete().eq("id", itemButton.dataset.deleteItem);
+          if (error) throw error;
+          if (isAdmin) await loadAllInventories(); else await loadOwnInventory();
+        } catch (error) { showError(error, "Ошибка удаления."); }
+        event.stopPropagation(); return;
+      }
+      const clearButton = event.target.closest("[data-clear]");
+      const participantButton = event.target.closest("[data-delete-participant]");
+      try {
+        if (clearButton) {
+          if (!confirm("Очистить инвентарь участника?")) return;
+          const { error } = await client.from("items").delete().eq("participant_id", clearButton.dataset.clear);
+          if (error) throw error; await loadAllInventories();
+        }
+        if (participantButton) {
+          if (!confirm("Удалить участника и весь его инвентарь? (Вы сможете снова зарегистрировать этот логин)")) return;
+          const pid = participantButton.dataset.deleteParticipant;
+          await client.from("items").delete().eq("participant_id", pid);
+          await client.from("participants").delete().eq("id", pid);
+          await loadAllInventories();
+        }
+      } catch (error) { showError(error, "Операция не выполнена."); }
+    });
+
+    $("signout-btn").addEventListener("click", async () => { await client.auth.signOut(); currentUser = null; await loadApp(); });
+    client.auth.onAuthStateChange((_event, session) => { currentUser = session?.user || null; loadApp(); });
+
+    (async function init() {
+      const { data } = await client.auth.getSession();
+      currentUser = data.session?.user || null;
+      await loadApp();
+      renderFilters(); renderCatalog();
+    })();
+  </script>
+</body>
+</html>
