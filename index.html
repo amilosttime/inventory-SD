@@ -6,17 +6,22 @@
   <title>Система рангов целителей — Инвентарь</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
+    /* ========================================================= */
+    /* НАСТРОЙКА ЦВЕТОВ (Меняйте эти значения под свой стиль)    */
+    /* ========================================================= */
     :root {
       color-scheme: dark;
-      --bg: #1a1a2e;
-      --panel: #22223a;
-      --gold: #c9a227;
-      --gold-light: #e7ca68;
-      --text: #f4f1e8;
-      --muted: #aaa8bb;
-      --danger: #ff7373;
-      --border: rgba(201, 162, 39, .25);
+      --bg: #1a1a2e;          /* Основной фон сайта */
+      --panel: #22223a;       /* Цвет панелей */
+      --gold: #c9a227;        /* Основной акцент (кнопки, рамки) */
+      --gold-light: #e7ca68;  /* Светлый акцент (при наведении) */
+      --text: #f4f1e8;        /* Цвет текста */
+      --muted: #aaa8bb;       /* Цвет второстепенного текста */
+      --danger: #ff7373;      /* Цвет кнопок удаления */
+      --border: rgba(201, 162, 39, .25); /* Цвет рамок */
     }
+    /* ========================================================= */
+
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top, rgba(201,162,39,.08), transparent 45%), var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
     button, input, select { font: inherit; }
@@ -53,14 +58,17 @@
     .badge { display: inline-block; padding: 4px 9px; border-radius: 999px; color: var(--gold-light); border: 1px solid var(--border); font-size: .85rem; }
     .counter { color: var(--gold-light); font-weight: 800; white-space: nowrap; }
     .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
-    .slot { position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 86px; padding: 8px; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(12,12,25,.45); text-align: center; overflow-wrap: anywhere; cursor: pointer; transition: .15s; }
+    
+    .slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 95px; padding: 8px 4px; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(12,12,25,.45); text-align: center; overflow-wrap: anywhere; cursor: pointer; transition: .15s; }
     .slot:hover { border-color: rgba(201,162,39,.6); }
     .slot.filled { border-color: rgba(201,162,39,.45); background: rgba(201,162,39,.08); }
-    .slot-number { color: var(--muted); font-size: .73rem; }
-    .item-name { font-size: .88rem; font-weight: 700; }
-    .item-category { color: var(--gold-light); font-size: .72rem; }
-    .item-quantity { color: #fff; font-size: .8rem; font-weight: bold; }
-    .remove-item { position: absolute; top: 4px; right: 4px; padding: 1px 6px; min-width: 25px; font-size: .8rem; border-radius: 7px; }
+    .slot-number { position: absolute; top: 2px; left: 4px; color: var(--muted); font-size: .7rem; }
+    .item-img { width: 32px; height: 32px; object-fit: contain; margin-bottom: 2px; filter: drop-shadow(0 0 4px rgba(0,0,0,0.5)); }
+    .item-emoji { font-size: 1.6rem; line-height: 1; margin-bottom: 2px; }
+    .item-name { font-size: .8rem; font-weight: 700; line-height: 1.1; }
+    .item-quantity { position: absolute; bottom: 2px; right: 4px; color: #fff; font-size: .75rem; font-weight: bold; background: rgba(0,0,0,0.6); padding: 0 4px; border-radius: 4px;}
+    .remove-item { position: absolute; top: 2px; right: 2px; padding: 0px 4px; font-size: .7rem; border-radius: 4px; z-index: 10;}
+    
     .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .empty-state { padding: 20px; color: var(--muted); text-align: center; }
     
@@ -69,14 +77,14 @@
     .filter-btn:hover { border-color: var(--gold); }
     .filter-btn.active { background: var(--gold); color: #171724; font-weight: bold; border-color: var(--gold); }
     
-    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-    .catalog-card { background: rgba(12,12,25,.45); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; transition: .15s;}
+    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .catalog-card { background: rgba(12,12,25,.45); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; transition: .15s; display: flex; align-items: center; gap: 10px;}
     .catalog-card:hover { border-color: var(--gold); transform: translateY(-2px); }
     
     .modal-bg { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); display:none; align-items:center; justify-content:center; z-index:1000; }
     .modal-content { background:var(--panel); padding:25px; border-radius:12px; width:90%; max-width:500px; text-align:left; border:1px solid var(--gold); position:relative; max-height: 80vh; overflow-y:auto;}
     .modal-close { position:absolute; top:10px; right:15px; cursor:pointer; color:var(--danger); font-size:24px; background:none; border:none; padding:0;}
-    .modal-content h3 { margin-top:0; color:var(--gold); margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .modal-content h3 { margin-top:0; color:var(--gold); margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; align-items: center; gap: 10px;}
     .modal-content p { margin: 8px 0; }
     .modal-content .label { color: var(--gold-light); font-weight: bold; }
     
@@ -92,9 +100,10 @@
       .wide { grid-column: auto; }
       .panel, .inventory-card { padding: 14px; }
       .slots { gap: 6px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .slot { min-height: 76px; padding: 6px 3px; }
-      .item-name { font-size: .76rem; }
-      .item-category { font-size: .65rem; }
+      .slot { min-height: 85px; padding: 6px 2px; }
+      .item-img { width: 28px; height: 28px; }
+      .item-emoji { font-size: 1.4rem; }
+      .item-name { font-size: .7rem; }
       .inventory-top { flex-direction: column; }
     }
   </style>
@@ -218,7 +227,7 @@
         <!-- Вкладка 2: Справочник -->
         <div id="tab-catalog" class="hidden">
           <div class="panel">
-            <h2>📖 Справочник ингредиентов и материалов</h2>
+            <h2>📖 Справочник</h2>
             <p class="hint" style="margin-bottom: 15px;">Выберите категорию, нажмите на предмет, чтобы прочитать описание или добавить его себе.</p>
             
             <div class="catalog-filters" id="catalog-filters"></div>
@@ -248,8 +257,63 @@
     const CATEGORIES = ["Зелья/отвары/мази", "Свитки", "Амулеты", "Кристаллы", "Металлы", "Пустые колбы", "Травы и Ингредиенты"];
     const STACKABLE = ["Травы и Ингредиенты"];
 
-    // БАЗА ЗНАНИЙ (Справочник)
+    /* ========================================================= */
+    /* СВОИ КАРТИНКИ ДЛЯ ПРЕДМЕТОВ                               */
+    /* Впишите сюда ссылку на картинку в кавычках.               */
+    /* Пример: "Сушеная мандрагора": "images/mandrago.png",       */
+    /* ========================================================= */
+    const CUSTOM_IMAGES = {
+      // "Икотное зелье": "images/ikotnoe.png",
+    };
+
+    function getEmoji(name, category) {
+      const n = name.toLowerCase();
+      if (n.includes('зелье') || n.includes('отвар') || n.includes('мазь') || n.includes('микстура') || n.includes('эликсир') || n.includes('яд') || n.includes('антидот') || n.includes('противоядие')) return '🧪';
+      if (n.includes('трава') || n.includes('мандрагора') || n.includes('чеснок') || n.includes('ромашка') || n.includes('перец') || n.includes('крапива') || n.includes('кора') || n.includes('корень') || n.includes('дурман')) return '🌿';
+      if (n.includes('гриб') || n.includes('мухомор')) return '🍄';
+      if (n.includes('кровь') || n.includes('роса') || n.includes('экстракт') || n.includes('жидкость')) return '🩸';
+      if (n.includes('глаз') || n.includes('печень') || n.includes('крыл') || n.includes('пиявк')) return '🫀';
+      if (n.includes('колба')) return '⚗️';
+      if (n.includes('свиток')) return '📜';
+      if (n.includes('амулет')) return '🧿';
+      if (category === 'Кристаллы') return '💎';
+      if (category === 'Металлы') return '⚙️';
+      return '📦'; 
+    }
+
+    function getItemVisual(name, category) {
+      if (CUSTOM_IMAGES[name]) {
+        return `<img src="${CUSTOM_IMAGES[name]}" class="item-img" alt="${escapeHtml(name)}">`;
+      } else {
+        return `<span class="item-emoji">${getEmoji(name, category)}</span>`;
+      }
+    }
+
+    // БАЗА ЗНАНИЙ (Справочник) - ВОЗВРАЩЕНЫ ЗЕЛЬЯ
     const CATALOG = [
+      // --- ЗЕЛЬЯ ---
+      { name: "Икотное зелье", cat: "Зелья/отвары/мази", desc: "Зелье для вызова икоты.", ingredients: "сушеная мандрагора, крошечные глаза светлячков, спирт", effects: "Вызывает икоту. Если плохо перемешать, может длиться сутками." },
+      { name: "Перцовое зелье", cat: "Зелья/отвары/мази", desc: "Согревающее зелье (противопростудное).", ingredients: "чеснок, цветы ромашки, чистая родниковая вода, перец острый", effects: "Согревает, лечит простуду. Побочка: дым из ушей и носа." },
+      { name: "Противоожоговая мазь", cat: "Зелья/отвары/мази", desc: "Лечит ожоги любой степени.", ingredients: "экстракт подснежника, корень шиповника, мухомор, яд Полины", effects: "Полное исцеление ожогов. Побочек нет." },
+      { name: "Еловый отвар", cat: "Зелья/отвары/мази", desc: "Лечебное зелье.", ingredients: "кора ели, сушеные крылья летучей мыши, чистая родниковая вода", effects: "Лечит почти любую рану (даже 1 капля)." },
+      { name: "Зелье тумана", cat: "Зелья/отвары/мази", desc: "Создает сильный туман.", ingredients: "подснежник, утренняя роса, роса с заброшенного надгробия, водоросль со дна цветочного озера", effects: "Создает туман для отвлечения внимания." },
+      { name: "Увеличивающее зелье", cat: "Зелья/отвары/мази", desc: "Увеличивает объекты или части тела.", ingredients: "печень лягушки, глаза светлячков, сок инжира, родниковая вода", effects: "Увеличение. Побочка: можно увеличить навсегда." },
+      { name: "Уменьшающее зелье", cat: "Зелья/отвары/мази", desc: "Уменьшает или возвращает в детство.", ingredients: "молодые корни мандрагоры, сушеная морковь, хвост ящерицы, крысиная селезенка", effects: "Уменьшение. Побочка: можно остаться маленьким навсегда." },
+      { name: "Зелье дыхания пламени", cat: "Зелья/отвары/мази", desc: "Выдыхание огня.", ingredients: "Крапива, пещерные грибы, кровь кролика", effects: "Выдыхание огня. Побочка: при ошибке становится ядом." },
+      { name: "Удушающий газ", cat: "Зелья/отвары/мази", desc: "Газ, вызывающий удушье.", ingredients: "лаванда, крапива, пещерные грибы, шкура кролика, аконит", effects: "Удушье. Может привести к смерти." },
+      { name: "Противоядие от обычных ядов", cat: "Зелья/отвары/мази", desc: "Лечит от обычных ядов.", ingredients: "молодая картошка, пещерная вода, рог знахаря, пещерные грибы", effects: "Излечивает укусы, жала и растительные яды." },
+      { name: "Фамильярная микстура", cat: "Зелья/отвары/мази", desc: "Лечебное зелье для фамильяров.", ingredients: "молодая картошка, Рог знахаря, пиявки", effects: "Лечит состарившихся фамильяров. Побочка: неправильный рост." },
+      { name: "Сонное зелье", cat: "Зелья/отвары/мази", desc: "Погружает в глубокий сон.", ingredients: "утренняя роса, сушеные тюльпаны, фиолетовый гриб, Базилик", effects: "Глубокий сон. Побочка: можно уснуть навсегда." },
+      { name: "Антидот против сонного зелья", cat: "Зелья/отвары/мази", desc: "Избавляет от сна.", ingredients: "кровь кролика, крылья бабочки, когти кошки, яд Полины", effects: "Пробуждает от сонного зелья." },
+      { name: "Кровевосстанавливающее зелье", cat: "Зелья/отвары/мази", desc: "Восстанавливает кровь.", ingredients: "перечная мята, кора ели, экстракт подснежника, кровь светлячка", effects: "Восстанавливает уровень крови после ранений." },
+      { name: "Оборотное зелье", cat: "Зелья/отвары/мази", desc: "Принимает облик другого.", ingredients: "златоглазки, водоросли, кошачьи когти, пиявки, споры грибов, рог знахаря, шкура кролика", effects: "Превращение на 1 час. Нужна частичка человека." },
+      { name: "Знахарский эликсир", cat: "Зелья/отвары/мази", desc: "Лечебная мазь.", ingredients: "Листья алоэ, родниковая вода, пиявки, лепестки цветов", effects: "Лечит различные раны." },
+      { name: "Противоядие от магических ядов", cat: "Зелья/отвары/мази", desc: "Лечит от магических ядов.", ingredients: "молодая картошка, пещерная вода, ромашка луговая, арония", effects: "Излечивает магические яды." },
+      { name: "Эликсир доктора Илиоса", cat: "Зелья/отвары/мази", desc: "Лечебная мазь.", ingredients: "Листья алоэ, родниковая вода, пиявки, лепестки цветов", effects: "Лечит различные раны." },
+      { name: "Зелье Разума", cat: "Зелья/отвары/мази", desc: "Дает провидческие способности.", ingredients: "Кровь светлячка, порошок из когтей кошки, одуванчики", effects: "Провидение и телекинез (10 мин)." },
+      { name: "Настойка кракена", cat: "Зелья/отвары/мази", desc: "Настой щупалец кракена.", ingredients: "щупальца кракена", effects: "Защита от заклинаний и проклятий." },
+      { name: "Аконитный яд", cat: "Зелья/отвары/мази", desc: "Яд на дыхание и кожу.", ingredients: "ягоды черники, лисички, настой аконита", effects: "Отравление." },
+
       // --- ТРАВЫ И ИНГРЕДИЕНТЫ ---
       { name: "Сушеная мандрагора", cat: "Травы и Ингредиенты", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Глаза светлячков", cat: "Травы и Ингредиенты", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
@@ -267,10 +331,10 @@
       { name: "Кровь кролика", cat: "Травы и Ингредиенты", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
       { name: "Утренняя роса", cat: "Травы и Ингредиенты", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
       { name: "Крылья летучей мыши", cat: "Травы и Ингредиенты", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
-      
-      // --- ПРОЧЕЕ (Колбы, свитки, металлы, камни) ---
-      { name: "Пустая колба", cat: "Пустые колбы", desc: "Стеклянная колба для зелий.", ingredients: "-", effects: "-" },
       { name: "Пустой мешочек", cat: "Травы и Ингредиенты", desc: "Мешочек для трав.", ingredients: "-", effects: "-" },
+      
+      // --- ПРОЧЕЕ ---
+      { name: "Пустая колба", cat: "Пустые колбы", desc: "Стеклянная колба для зелий.", ingredients: "-", effects: "-" },
       { name: "Чистый свиток", cat: "Свитки", desc: "Свиток для заклинаний.", ingredients: "-", effects: "-" },
       
       { name: "Оникс", cat: "Кристаллы", desc: "Кристалл слуха.", ingredients: "-", effects: "Усиливает слух, позволяет слышать духов." },
@@ -359,8 +423,11 @@
         const originalIndex = CATALOG.findIndex(i => i.name === item.name && i.cat === item.cat);
         return `
           <div class="catalog-card" onclick="showCatalogInfo(${originalIndex})">
-            <strong>${escapeHtml(item.name)}</strong>
-            <br><small class="item-category">${escapeHtml(item.cat)}</small>
+            <div class="catalog-visual">${getItemVisual(item.name, item.cat)}</div>
+            <div>
+              <strong>${escapeHtml(item.name)}</strong>
+              <br><small class="item-category">${escapeHtml(item.cat)}</small>
+            </div>
           </div>
         `;
       }).join("");
@@ -368,11 +435,13 @@
 
     function showCatalogInfo(index) {
       const item = CATALOG[index];
-      $("modal-title").textContent = item.name;
+      
+      $("modal-title").innerHTML = `<div class="modal-visual">${getItemVisual(item.name, item.cat)}</div> ${escapeHtml(item.name)}`;
       $("modal-body").innerHTML = `
         <p><span class="label">Тип:</span> ${escapeHtml(item.cat)}</p>
         <p><span class="label">Описание:</span> ${escapeHtml(item.desc)}</p>
         ${item.effects !== "-" ? `<p><span class="label">Свойства:</span> ${escapeHtml(item.effects)}</p>` : ''}
+        ${item.ingredients !== "-" ? `<p><span class="label">Состав:</span> ${escapeHtml(item.ingredients)}</p>` : ''}
       `;
       
       if (currentUser && !isAdmin) {
@@ -514,9 +583,9 @@
           return `<div class="slot filled" onclick="showItemInfo('${escapeHtml(item.id)}')">
             ${removeButton}
             <span class="slot-number">${index + 1}</span>
+            ${getItemVisual(item.name, item.category)}
             <span class="item-name">${escapeHtml(item.name)}</span>
             ${qtyDisplay}
-            <span class="item-category">${escapeHtml(item.category)}</span>
           </div>`;
         }).join("");
 
@@ -546,7 +615,7 @@
       
       const owner = participantsCache.find(p => p.id === item.participant_id);
       
-      $("modal-title").textContent = item.name;
+      $("modal-title").innerHTML = `<div class="modal-visual">${getItemVisual(item.name, item.category)}</div> ${escapeHtml(item.name)}`;
       $("modal-body").innerHTML = `
         <p><span class="label">Категория:</span> ${escapeHtml(item.category)}</p>
         <p><span class="label">Количество:</span> ${item.quantity || 1}</p>
