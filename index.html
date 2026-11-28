@@ -7,19 +7,19 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     /* ========================================================= */
-    /* ПАЛИТРА ЦВЕТОВ (Militaire / Earth Tones)                  */
+    /* НОВАЯ ПАЛИТРА ЦВЕТОВ                                      */
     /* ========================================================= */
     :root {
       color-scheme: dark;
-      --bg: #505143;          /* Olive Drab Camouflage - Основной фон */
-      --panel: #6A6352;       /* Boy Red - Цвет панелей */
-      --gold: #A3A289;        /* Grullo - Основной акцент (кнопки) */
-      --gold-light: #D5CCAB;  /* Dark Vanilla - Текст и светлый акцент */
-      --text: #D5CCAB;        /* Dark Vanilla - Основной текст */
-      --muted: #878568;       /* Camouflage Green - Второстепенный текст */
-      --danger: #a83d4a;      /* Оставил красный для удаления */
-      --border: rgba(213, 204, 171, .2); /* Рамки на основе Dark Vanilla */
-      --input-bg: #404136;    /* Чуть темнее фона для инпутов */
+      --bg: #0D0F04;          /* Самый темный - фон сайта */
+      --panel: #2E3414;       /* Темно-зеленый - цвет панелей */
+      --gold: #797E44;        /* Средне-зеленый - основной акцент (кнопки) */
+      --gold-light: #A1A364;  /* Светло-зеленый - акцент при наведении */
+      --text: #EDE8B5;        /* Светло-бежевый - основной текст */
+      --muted: #C8C68A;       /* Приглушенный бежевый - второстепенный текст */
+      --danger: #8b2c36;      /* Оставил темно-красный для удаления */
+      --border: #525929;      /* Границы панелей и ячеек */
+      --input-bg: #1c200a;    /* Темный фон для полей ввода */
     }
     /* ========================================================= */
 
@@ -27,12 +27,13 @@
     body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
     button, input, select { font: inherit; }
     
-    button { cursor: pointer; border: 1px solid var(--gold); border-radius: 10px; padding: 10px 15px; color: #2b2a22; background: var(--gold); font-weight: 750; transition: .15s ease; }
+    button { cursor: pointer; border: 1px solid var(--gold-light); border-radius: 10px; padding: 10px 15px; color: var(--bg); background: var(--gold); font-weight: 750; transition: .15s ease; }
     button:hover { background: var(--gold-light); transform: translateY(-1px); }
     button:disabled { cursor: wait; opacity: .55; }
-    button.secondary { color: var(--text); background: transparent; }
-    button.danger { color: #fff; background: var(--danger); border-color: #d86672; }
-    button.danger:hover { background: #8b2c36; }
+    button.secondary { color: var(--text); background: transparent; border-color: var(--border); }
+    button.secondary:hover { background: rgba(255,255,255,0.05); }
+    button.danger { color: #fff; background: var(--danger); border-color: #a83d4a; }
+    button.danger:hover { background: #a83d4a; }
     
     input, select { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; color: var(--text); background: var(--input-bg); outline: none; }
     input:focus, select:focus { border-color: var(--gold-light); }
@@ -49,7 +50,7 @@
     .hero h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 4vw, 2.4rem); color: var(--text); }
     .hero p { margin: 0; color: var(--muted); }
     
-    .panel, .inventory-card { border: 1px solid var(--border); border-radius: 16px; background: var(--panel); box-shadow: 0 14px 40px rgba(0,0,0,.25); }
+    .panel, .inventory-card { border: 1px solid var(--border); border-radius: 16px; background: var(--panel); box-shadow: 0 14px 40px rgba(0,0,0,.4); }
     .panel { padding: 20px; margin-bottom: 18px; }
     .panel h2 { margin: 0 0 14px; font-size: 1.2rem; color: var(--gold-light); }
     
@@ -63,44 +64,44 @@
     .inventory-card { padding: 18px; }
     .inventory-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
     .inventory-top h3 { margin: 0 0 4px; color: var(--gold-light); }
-    .badge { display: inline-block; padding: 4px 9px; border-radius: 999px; color: var(--text); border: 1px solid var(--border); font-size: .85rem; }
-    .counter { color: var(--gold-light); font-weight: 800; white-space: nowrap; }
+    .badge { display: inline-block; padding: 4px 9px; border-radius: 999px; color: var(--text); border: 1px solid var(--border); font-size: .85rem; background: rgba(0,0,0,0.2);}
+    .counter { color: var(--muted); font-weight: 800; white-space: nowrap; }
     
     .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
-    .slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 95px; padding: 8px 4px; border: 1px solid var(--border); border-radius: 12px; background: rgba(0,0,0,.2); text-align: center; overflow-wrap: anywhere; cursor: pointer; transition: .15s; }
-    .slot:hover { border-color: var(--gold); }
-    .slot.filled { border-color: var(--gold); background: rgba(163, 162, 137, .1); }
-    .slot-number { position: absolute; top: 2px; left: 4px; color: var(--muted); font-size: .7rem; }
+    .slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 95px; padding: 8px 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); text-align: center; overflow-wrap: anywhere; cursor: pointer; transition: .15s; }
+    .slot:hover { border-color: var(--gold-light); }
+    .slot.filled { border-color: var(--gold); background: rgba(121, 126, 68, 0.15); }
+    .slot-number { position: absolute; top: 2px; left: 4px; color: var(--muted); font-size: .7rem; opacity: 0.6;}
     .item-img { width: 32px; height: 32px; object-fit: contain; margin-bottom: 2px; filter: drop-shadow(0 0 4px rgba(0,0,0,0.5)); }
     .item-emoji { font-size: 1.6rem; line-height: 1; margin-bottom: 2px; }
     .item-name { font-size: .8rem; font-weight: 700; line-height: 1.1; color: var(--text); }
-    .item-quantity { position: absolute; bottom: 2px; right: 4px; color: #fff; font-size: .75rem; font-weight: bold; background: rgba(0,0,0,0.6); padding: 0 4px; border-radius: 4px;}
-    .remove-item { position: absolute; top: 2px; right: 2px; padding: 0px 4px; font-size: .7rem; border-radius: 4px; z-index: 10;}
+    .item-quantity { position: absolute; bottom: 2px; right: 4px; color: #fff; font-size: .75rem; font-weight: bold; background: rgba(0,0,0,0.8); padding: 0 4px; border-radius: 4px;}
+    .remove-item { position: absolute; top: 2px; right: 2px; padding: 0px 4px; font-size: .7rem; border-radius: 4px; z-index: 10; line-height: 1;}
     
     .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .empty-state { padding: 20px; color: var(--muted); text-align: center; }
     
     .catalog-filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
-    .filter-btn { background: transparent; color: var(--text); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: normal; transition: 0.2s; }
-    .filter-btn:hover { border-color: var(--gold); }
-    .filter-btn.active { background: var(--gold); color: #2b2a22; font-weight: bold; border-color: var(--gold); }
+    .filter-btn { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: normal; transition: 0.2s; }
+    .filter-btn:hover { border-color: var(--gold-light); color: var(--text); }
+    .filter-btn.active { background: var(--gold); color: var(--bg); font-weight: bold; border-color: var(--gold); }
     
     .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-    .catalog-card { background: rgba(0,0,0,.15); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; transition: .15s; display: flex; align-items: center; gap: 10px;}
-    .catalog-card:hover { border-color: var(--gold); transform: translateY(-2px); background: rgba(0,0,0,.25); }
+    .catalog-card { background: var(--bg); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; transition: .15s; display: flex; align-items: center; gap: 10px;}
+    .catalog-card:hover { border-color: var(--gold-light); transform: translateY(-2px); background: rgba(121, 126, 68, 0.1); }
     
-    .modal-bg { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; z-index:1000; }
-    .modal-content { background:var(--panel); padding:25px; border-radius:12px; width:90%; max-width:500px; text-align:left; border:1px solid var(--gold); position:relative; max-height: 80vh; overflow-y:auto; box-shadow: 0 20px 50px rgba(0,0,0,0.5);}
+    .modal-bg { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); display:none; align-items:center; justify-content:center; z-index:1000; }
+    .modal-content { background:var(--panel); padding:25px; border-radius:12px; width:90%; max-width:500px; text-align:left; border:1px solid var(--gold); position:relative; max-height: 80vh; overflow-y:auto; box-shadow: 0 20px 50px rgba(0,0,0,0.6);}
     .modal-close { position:absolute; top:10px; right:15px; cursor:pointer; color:var(--muted); font-size:24px; background:none; border:none; padding:0;}
     .modal-close:hover { color: var(--text); }
     .modal-content h3 { margin-top:0; color:var(--gold-light); margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; align-items: center; gap: 10px;}
     .modal-content p { margin: 8px 0; }
-    .modal-content .label { color: var(--gold); font-weight: bold; }
+    .modal-content .label { color: var(--gold-light); font-weight: bold; }
     
     .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; flex-wrap: wrap;}
-    .tab-btn { background: transparent; color: var(--muted); border: none; padding: 10px 15px; font-size: 1rem; cursor: pointer; border-radius: 8px; transition: 0.2s;}
-    .tab-btn:hover { background: rgba(0,0,0,0.1); color: var(--text); }
-    .tab-btn.active { background: var(--gold); color: #2b2a22; font-weight: bold; }
+    .tab-btn { background: transparent; color: var(--muted); border: none; padding: 10px 15px; font-size: 1rem; cursor: pointer; border-radius: 8px; transition: 0.2s; border: 1px solid transparent;}
+    .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+    .tab-btn.active { background: var(--gold); color: var(--bg); font-weight: bold; border-color: var(--gold); }
     
     @media (max-width: 620px) {
       .wrap { width: min(100% - 20px, 1080px); }
@@ -370,7 +371,7 @@
             <div class="catalog-visual">${getItemVisual(item.name, item.cat)}</div>
             <div>
               <strong>${escapeHtml(item.name)}</strong>
-              <br><small class="item-category">${escapeHtml(item.cat)}</small>
+              <br><small class="item-category" style="color: var(--muted)">${escapeHtml(item.cat)}</small>
             </div>
           </div>
         `;
