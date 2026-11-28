@@ -127,7 +127,7 @@
 
       <div class="tabs hidden" id="main-tabs">
         <button class="tab-btn active" onclick="switchTab('tab-inv', this)">📦 Инвентарь</button>
-        <button class="tab-btn" onclick="switchTab('tab-catalog', this)">📖 Справочник</button>
+        <button class="tab-btn" onclick="switchTab('tab-catalog', this)">📖 Справочник (Добавить предмет)</button>
       </div>
 
       <section id="auth-area">
@@ -182,45 +182,7 @@
       <section id="app-area" class="hidden">
         <!-- Вкладка 1: Инвентарь -->
         <div id="tab-inv">
-          <div id="member-panel" class="panel">
-            <h2>Добавить предмет вручную</h2>
-            <form id="add-item-form" class="form-grid-3">
-              <label>Название предмета
-                <input id="item-name" maxlength="80" placeholder="Например, лунный кристалл" required>
-              </label>
-              <label>Категория
-                <select id="item-category"></select>
-              </label>
-              <label>Кол-во (макс 5)
-                <input id="item-quantity" type="number" min="1" max="5" value="1" required>
-              </label>
-              <div class="wide form-actions">
-                <button type="submit">Добавить в инвентарь</button>
-              </div>
-            </form>
-          </div>
-
-          <section id="admin-panel" class="panel hidden">
-            <h2>Админ-панель: Выдать предмет</h2>
-            <form id="admin-give-form" class="form-grid-3">
-              <label>Участник
-                <select id="admin-participant"></select>
-              </label>
-              <label>Категория
-                <select id="admin-category"></select>
-              </label>
-              <label>Кол-во
-                <input id="admin-item-quantity" type="number" min="1" max="5" value="1" required>
-              </label>
-              <label class="wide">Название предмета
-                <input id="admin-item-name" maxlength="80" required>
-              </label>
-              <div class="wide form-actions">
-                <button type="submit">Выдать предмет</button>
-              </div>
-            </form>
-          </section>
-
+          <!-- Убрали форму и админ-панель, оставили только список инвентарей -->
           <div id="inventory-list" class="inventory-list"></div>
         </div>
 
@@ -228,7 +190,7 @@
         <div id="tab-catalog" class="hidden">
           <div class="panel">
             <h2>📖 Справочник</h2>
-            <p class="hint" style="margin-bottom: 15px;">Выберите категорию, нажмите на предмет, чтобы прочитать описание или добавить его себе.</p>
+            <p class="hint" style="margin-bottom: 15px;">Выберите предмет, чтобы прочитать описание. Оттуда же можно добавить его в инвентарь.</p>
             
             <div class="catalog-filters" id="catalog-filters"></div>
             
@@ -257,11 +219,6 @@
     const CATEGORIES = ["Зелья/отвары/мази", "Свитки", "Амулеты", "Кристаллы", "Металлы", "Пустые колбы", "Травы и Ингредиенты"];
     const STACKABLE = ["Травы и Ингредиенты"];
 
-    /* ========================================================= */
-    /* СВОИ КАРТИНКИ ДЛЯ ПРЕДМЕТОВ                               */
-    /* Впишите сюда ссылку на картинку в кавычках.               */
-    /* Пример: "Сушеная мандрагора": "images/mandrago.png",       */
-    /* ========================================================= */
     const CUSTOM_IMAGES = {
       // "Икотное зелье": "images/ikotnoe.png",
     };
@@ -289,9 +246,7 @@
       }
     }
 
-    // БАЗА ЗНАНИЙ (Справочник) - ВОЗВРАЩЕНЫ ЗЕЛЬЯ
     const CATALOG = [
-      // --- ЗЕЛЬЯ ---
       { name: "Икотное зелье", cat: "Зелья/отвары/мази", desc: "Зелье для вызова икоты.", ingredients: "сушеная мандрагора, крошечные глаза светлячков, спирт", effects: "Вызывает икоту. Если плохо перемешать, может длиться сутками." },
       { name: "Перцовое зелье", cat: "Зелья/отвары/мази", desc: "Согревающее зелье (противопростудное).", ingredients: "чеснок, цветы ромашки, чистая родниковая вода, перец острый", effects: "Согревает, лечит простуду. Побочка: дым из ушей и носа." },
       { name: "Противоожоговая мазь", cat: "Зелья/отвары/мази", desc: "Лечит ожоги любой степени.", ingredients: "экстракт подснежника, корень шиповника, мухомор, яд Полины", effects: "Полное исцеление ожогов. Побочек нет." },
@@ -314,7 +269,6 @@
       { name: "Настойка кракена", cat: "Зелья/отвары/мази", desc: "Настой щупалец кракена.", ingredients: "щупальца кракена", effects: "Защита от заклинаний и проклятий." },
       { name: "Аконитный яд", cat: "Зелья/отвары/мази", desc: "Яд на дыхание и кожу.", ingredients: "ягоды черники, лисички, настой аконита", effects: "Отравление." },
 
-      // --- ТРАВЫ И ИНГРЕДИЕНТЫ ---
       { name: "Сушеная мандрагора", cat: "Травы и Ингредиенты", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Глаза светлячков", cat: "Травы и Ингредиенты", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Чеснок", cat: "Травы и Ингредиенты", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
@@ -333,7 +287,6 @@
       { name: "Крылья летучей мыши", cat: "Травы и Ингредиенты", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
       { name: "Пустой мешочек", cat: "Травы и Ингредиенты", desc: "Мешочек для трав.", ingredients: "-", effects: "-" },
       
-      // --- ПРОЧЕЕ ---
       { name: "Пустая колба", cat: "Пустые колбы", desc: "Стеклянная колба для зелий.", ingredients: "-", effects: "-" },
       { name: "Чистый свиток", cat: "Свитки", desc: "Свиток для заклинаний.", ingredients: "-", effects: "-" },
       
@@ -359,6 +312,7 @@
     let participantsCache = [];
     let allItemsCache = [];
     let activeFilter = "Все";
+    let currentCatalogItem = null; 
 
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -377,23 +331,6 @@
       $("tab-catalog").classList.add("hidden");
       $(tabId).classList.remove("hidden");
     }
-
-    function fillCategorySelect(select) {
-      select.innerHTML = CATEGORIES.map(category => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("");
-    }
-
-    fillCategorySelect($("item-category"));
-    fillCategorySelect($("admin-category"));
-
-    function toggleQuantityInput(catSelectId, qtyInputId) {
-      $(catSelectId).addEventListener("change", (e) => {
-        const isStackable = STACKABLE.includes(e.target.value);
-        $(qtyInputId).disabled = !isStackable;
-        if (!isStackable) $(qtyInputId).value = 1;
-      });
-    }
-    toggleQuantityInput("item-category", "item-quantity");
-    toggleQuantityInput("admin-category", "admin-item-quantity");
 
     function renderFilters() {
       const filterContainer = $("catalog-filters");
@@ -434,7 +371,8 @@
     }
 
     function showCatalogInfo(index) {
-      const item = CATALOG[index];
+      currentCatalogItem = CATALOG[index];
+      const item = currentCatalogItem;
       
       $("modal-title").innerHTML = `<div class="modal-visual">${getItemVisual(item.name, item.cat)}</div> ${escapeHtml(item.name)}`;
       $("modal-body").innerHTML = `
@@ -444,7 +382,17 @@
         ${item.ingredients !== "-" ? `<p><span class="label">Состав:</span> ${escapeHtml(item.ingredients)}</p>` : ''}
       `;
       
-      if (currentUser && !isAdmin) {
+      // Если это админ, показываем выбор игрока. Если обычный игрок - просто кнопка "Добавить себе"
+      if (currentUser && isAdmin) {
+        let playerOptions = participantsCache.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nickname)}</option>`).join('');
+        $("modal-action").innerHTML = `
+          <div style="margin-bottom: 10px;">
+            <label style="text-align: left; margin-bottom: 5px;">Кому выдать?</label>
+            <select id="give-to-player" style="margin-bottom: 10px;">${playerOptions}</select>
+          </div>
+          <button onclick="quickAddAdmin()" style="width: 100%;">➕ Выдать предмет</button>
+        `;
+      } else if (currentUser) {
         $("modal-action").innerHTML = `<button onclick="quickAdd('${escapeHtml(item.name)}', '${escapeHtml(item.cat)}')">➕ Добавить себе в инвентарь</button>`;
       } else {
         $("modal-action").innerHTML = "";
@@ -459,10 +407,23 @@
         if (await addItem(currentUser.id, name, cat, 1)) {
           $("item-modal").style.display = "none";
           await loadOwnInventory();
-          alert(`"${name}" успешно добавлено в инвентарь!`);
         }
       } catch (error) {
         showError(error, "Не удалось добавить.");
+      }
+    }
+
+    async function quickAddAdmin() {
+      if (!currentUser || !isAdmin || !currentCatalogItem) return;
+      const targetId = $("give-to-player").value;
+      try {
+        if (await addItem(targetId, currentCatalogItem.name, currentCatalogItem.cat, 1)) {
+          $("item-modal").style.display = "none";
+          await loadAllInventories(); // Обновляем список
+          alert("Предмет успешно выдан!");
+        }
+      } catch (error) {
+        showError(error, "Не удалось выдать предмет.");
       }
     }
 
@@ -513,8 +474,6 @@
       $("session-label").textContent = currentUser.email;
 
       isAdmin = isAdminUser(currentUser);
-      $("admin-panel").classList.toggle("hidden", !isAdmin);
-      $("member-panel").classList.toggle("hidden", isAdmin);
 
       try {
         currentParticipant = await ensureParticipant(currentUser);
@@ -553,14 +512,7 @@
         items: allItemsCache.filter(i => i.participant_id === p.id)
       }));
 
-      renderParticipantOptions();
       renderInventories(grouped, true);
-    }
-
-    function renderParticipantOptions() {
-      $("admin-participant").innerHTML = participantsCache.map(p =>
-        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nickname)} — ${escapeHtml(p.branch)}</option>`
-      ).join("");
     }
 
     function renderInventories(entries, adminMode) {
@@ -591,8 +543,8 @@
 
         const adminButtons = adminMode ? `
           <div class="admin-actions">
-            <button class="secondary" type="button" data-clear="${escapeHtml(participant.id)}">Очистить</button>
-            <button class="danger" type="button" data-delete-participant="${escapeHtml(participant.id)}">Удалить</button>
+            <button class="secondary" type="button" data-clear="${escapeHtml(participant.id)}">Очистить инвентарь</button>
+            <button class="danger" type="button" data-delete-participant="${escapeHtml(participant.id)}">Удалить участника</button>
           </div>` : "";
 
         return `<article class="inventory-card">
@@ -644,7 +596,7 @@
           const newQty = currentQty + quantity;
 
           if (newQty > 5) {
-            alert(`В стопке "${item.name}" уже ${currentQty} шт. Максимум 5. Пожалуйста, уменьшите количество.`);
+            alert(`В стопке "${item.name}" уже ${currentQty} шт. Максимум 5.`);
             return false;
           }
 
@@ -719,42 +671,6 @@
       } catch (error) {
         showError(error, "Неверный Email или пароль.");
       }
-    });
-
-    $("add-item-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const name = $("item-name").value.trim();
-      const category = $("item-category").value;
-      const qty = parseInt($("item-quantity").value) || 1;
-      
-      if (!name || !currentParticipant) return;
-
-      try {
-        if (await addItem(currentUser.id, name, category, qty)) {
-          $("item-name").value = "";
-          $("item-quantity").value = 1;
-          if (!isAdmin) await loadOwnInventory();
-          else await loadAllInventories();
-        }
-      } catch (error) { showError(error, "Ошибка добавления."); }
-    });
-
-    $("admin-give-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const participantId = $("admin-participant").value;
-      const name = $("admin-item-name").value.trim();
-      const category = $("admin-category").value;
-      const qty = parseInt($("admin-item-quantity").value) || 1;
-
-      if (!participantId || !name) return alert("Выберите участника и введите название.");
-
-      try {
-        if (await addItem(participantId, name, category, qty)) {
-          $("admin-item-name").value = "";
-          $("admin-item-quantity").value = 1;
-          await loadAllInventories();
-        }
-      } catch (error) { showError(error, "Ошибка выдачи."); }
     });
 
     $("inventory-list").addEventListener("click", async (event) => {
