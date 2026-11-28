@@ -6,28 +6,38 @@
   <title>Система рангов целителей — Инвентарь</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
+    /* ========================================================= */
+    /* ПАЛИТРА ЦВЕТОВ (Militaire / Earth Tones)                  */
+    /* ========================================================= */
     :root {
       color-scheme: dark;
-      --bg: #1a1a2e;
-      --panel: #22223a;
-      --gold: #c9a227;
-      --gold-light: #e7ca68;
-      --text: #f4f1e8;
-      --muted: #aaa8bb;
-      --danger: #ff7373;
-      --border: rgba(201, 162, 39, .25);
+      --bg: #505143;          /* Olive Drab Camouflage - Основной фон */
+      --panel: #6A6352;       /* Boy Red - Цвет панелей */
+      --gold: #A3A289;        /* Grullo - Основной акцент (кнопки) */
+      --gold-light: #D5CCAB;  /* Dark Vanilla - Текст и светлый акцент */
+      --text: #D5CCAB;        /* Dark Vanilla - Основной текст */
+      --muted: #878568;       /* Camouflage Green - Второстепенный текст */
+      --danger: #a83d4a;      /* Оставил красный для удаления */
+      --border: rgba(213, 204, 171, .2); /* Рамки на основе Dark Vanilla */
+      --input-bg: #404136;    /* Чуть темнее фона для инпутов */
     }
+    /* ========================================================= */
+
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top, rgba(201,162,39,.08), transparent 45%), var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
     button, input, select { font: inherit; }
-    button { cursor: pointer; border: 1px solid var(--gold); border-radius: 10px; padding: 10px 15px; color: #171724; background: var(--gold); font-weight: 750; transition: .15s ease; }
+    
+    button { cursor: pointer; border: 1px solid var(--gold); border-radius: 10px; padding: 10px 15px; color: #2b2a22; background: var(--gold); font-weight: 750; transition: .15s ease; }
     button:hover { background: var(--gold-light); transform: translateY(-1px); }
     button:disabled { cursor: wait; opacity: .55; }
     button.secondary { color: var(--text); background: transparent; }
-    button.danger { color: #fff; background: #a83d4a; border-color: #d86672; }
-    input, select { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; color: var(--text); background: #171729; outline: none; }
-    input:focus, select:focus { border-color: var(--gold); }
+    button.danger { color: #fff; background: var(--danger); border-color: #d86672; }
+    button.danger:hover { background: #8b2c36; }
+    
+    input, select { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; color: var(--text); background: var(--input-bg); outline: none; }
+    input:focus, select:focus { border-color: var(--gold-light); }
     label { display: grid; gap: 6px; color: var(--muted); font-size: .92rem; }
+    
     .wrap { width: min(1080px, 100% - 32px); margin: auto; }
     header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--border); }
     .brand { color: var(--gold-light); font-weight: 850; letter-spacing: .03em; }
@@ -36,31 +46,34 @@
     .hint { font-size: .88rem; }
     main { padding: 28px 0 56px; }
     .hero { margin: 0 0 22px; }
-    .hero h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+    .hero h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 4vw, 2.4rem); color: var(--text); }
     .hero p { margin: 0; color: var(--muted); }
-    .panel, .inventory-card { border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(145deg, rgba(41,41,68,.96), rgba(31,31,52,.96)); box-shadow: 0 14px 40px rgba(0,0,0,.18); }
+    
+    .panel, .inventory-card { border: 1px solid var(--border); border-radius: 16px; background: var(--panel); box-shadow: 0 14px 40px rgba(0,0,0,.25); }
     .panel { padding: 20px; margin-bottom: 18px; }
-    .panel h2 { margin: 0 0 14px; font-size: 1.2rem; }
+    .panel h2 { margin: 0 0 14px; font-size: 1.2rem; color: var(--gold-light); }
+    
     .auth-grid, .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
     .form-grid-3 { display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 13px; }
     .wide { grid-column: 1 / -1; }
     .form-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .hidden { display: none !important; }
+    
     .inventory-list { display: grid; gap: 18px; }
     .inventory-card { padding: 18px; }
     .inventory-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
-    .inventory-top h3 { margin: 0 0 4px; }
-    .badge { display: inline-block; padding: 4px 9px; border-radius: 999px; color: var(--gold-light); border: 1px solid var(--border); font-size: .85rem; }
+    .inventory-top h3 { margin: 0 0 4px; color: var(--gold-light); }
+    .badge { display: inline-block; padding: 4px 9px; border-radius: 999px; color: var(--text); border: 1px solid var(--border); font-size: .85rem; }
     .counter { color: var(--gold-light); font-weight: 800; white-space: nowrap; }
-    .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
     
-    .slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 95px; padding: 8px 4px; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; background: rgba(12,12,25,.45); text-align: center; overflow-wrap: anywhere; cursor: pointer; transition: .15s; }
-    .slot:hover { border-color: rgba(201,162,39,.6); }
-    .slot.filled { border-color: rgba(201,162,39,.45); background: rgba(201,162,39,.08); }
+    .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+    .slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 95px; padding: 8px 4px; border: 1px solid var(--border); border-radius: 12px; background: rgba(0,0,0,.2); text-align: center; overflow-wrap: anywhere; cursor: pointer; transition: .15s; }
+    .slot:hover { border-color: var(--gold); }
+    .slot.filled { border-color: var(--gold); background: rgba(163, 162, 137, .1); }
     .slot-number { position: absolute; top: 2px; left: 4px; color: var(--muted); font-size: .7rem; }
     .item-img { width: 32px; height: 32px; object-fit: contain; margin-bottom: 2px; filter: drop-shadow(0 0 4px rgba(0,0,0,0.5)); }
     .item-emoji { font-size: 1.6rem; line-height: 1; margin-bottom: 2px; }
-    .item-name { font-size: .8rem; font-weight: 700; line-height: 1.1; }
+    .item-name { font-size: .8rem; font-weight: 700; line-height: 1.1; color: var(--text); }
     .item-quantity { position: absolute; bottom: 2px; right: 4px; color: #fff; font-size: .75rem; font-weight: bold; background: rgba(0,0,0,0.6); padding: 0 4px; border-radius: 4px;}
     .remove-item { position: absolute; top: 2px; right: 2px; padding: 0px 4px; font-size: .7rem; border-radius: 4px; z-index: 10;}
     
@@ -70,23 +83,24 @@
     .catalog-filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
     .filter-btn { background: transparent; color: var(--text); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: normal; transition: 0.2s; }
     .filter-btn:hover { border-color: var(--gold); }
-    .filter-btn.active { background: var(--gold); color: #171724; font-weight: bold; border-color: var(--gold); }
+    .filter-btn.active { background: var(--gold); color: #2b2a22; font-weight: bold; border-color: var(--gold); }
     
     .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-    .catalog-card { background: rgba(12,12,25,.45); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; transition: .15s; display: flex; align-items: center; gap: 10px;}
-    .catalog-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .catalog-card { background: rgba(0,0,0,.15); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; transition: .15s; display: flex; align-items: center; gap: 10px;}
+    .catalog-card:hover { border-color: var(--gold); transform: translateY(-2px); background: rgba(0,0,0,.25); }
     
-    .modal-bg { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); display:none; align-items:center; justify-content:center; z-index:1000; }
-    .modal-content { background:var(--panel); padding:25px; border-radius:12px; width:90%; max-width:500px; text-align:left; border:1px solid var(--gold); position:relative; max-height: 80vh; overflow-y:auto;}
-    .modal-close { position:absolute; top:10px; right:15px; cursor:pointer; color:var(--danger); font-size:24px; background:none; border:none; padding:0;}
-    .modal-content h3 { margin-top:0; color:var(--gold); margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; align-items: center; gap: 10px;}
+    .modal-bg { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; z-index:1000; }
+    .modal-content { background:var(--panel); padding:25px; border-radius:12px; width:90%; max-width:500px; text-align:left; border:1px solid var(--gold); position:relative; max-height: 80vh; overflow-y:auto; box-shadow: 0 20px 50px rgba(0,0,0,0.5);}
+    .modal-close { position:absolute; top:10px; right:15px; cursor:pointer; color:var(--muted); font-size:24px; background:none; border:none; padding:0;}
+    .modal-close:hover { color: var(--text); }
+    .modal-content h3 { margin-top:0; color:var(--gold-light); margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; align-items: center; gap: 10px;}
     .modal-content p { margin: 8px 0; }
-    .modal-content .label { color: var(--gold-light); font-weight: bold; }
+    .modal-content .label { color: var(--gold); font-weight: bold; }
     
     .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; flex-wrap: wrap;}
-    .tab-btn { background: transparent; color: var(--text); border: none; padding: 10px 15px; font-size: 1rem; cursor: pointer; border-radius: 8px; transition: 0.2s;}
-    .tab-btn:hover { background: rgba(255,255,255,0.05); }
-    .tab-btn.active { background: var(--gold); color: #171724; font-weight: bold; }
+    .tab-btn { background: transparent; color: var(--muted); border: none; padding: 10px 15px; font-size: 1rem; cursor: pointer; border-radius: 8px; transition: 0.2s;}
+    .tab-btn:hover { background: rgba(0,0,0,0.1); color: var(--text); }
+    .tab-btn.active { background: var(--gold); color: #2b2a22; font-weight: bold; }
     
     @media (max-width: 620px) {
       .wrap { width: min(100% - 20px, 1080px); }
@@ -279,7 +293,6 @@
       { name: "Кровь кролика", cat: "Травы и Ингредиенты", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
       { name: "Утренняя роса", cat: "Травы и Ингредиенты", desc: "Жидкий ингредиент.", ingredients: "-", effects: "-" },
       { name: "Крылья летучей мыши", cat: "Травы и Ингредиенты", desc: "Ингредиент для зелий.", ingredients: "-", effects: "-" },
-      { name: "Пустой мешочек", cat: "Травы и Ингредиенты", desc: "Мешочек для трав.", ingredients: "-", effects: "-" },
       
       { name: "Пустая колба", cat: "Пустые колбы", desc: "Стеклянная колба для зелий.", ingredients: "-", effects: "-" },
       { name: "Чистый свиток", cat: "Свитки", desc: "Свиток для заклинаний.", ingredients: "-", effects: "-" },
@@ -377,14 +390,13 @@
         ${item.ingredients !== "-" ? `<p><span class="label">Состав:</span> ${escapeHtml(item.ingredients)}</p>` : ''}
       `;
       
-      // Создаем выбор количества, если предмет складывается
       let qtyInputHtml = '';
       if (isStack) {
         let options = '';
         for(let i=1; i<=5; i++) options += `<option value="${i}">${i} шт.</option>`;
         qtyInputHtml = `
           <div style="margin-top: 15px; text-align: left;">
-            <label style="margin-bottom: 5px; display: block;">Количество:</label>
+            <label style="margin-bottom: 5px; display: block; color: var(--muted);">Количество:</label>
             <select id="give-quantity" style="width: 100%;">${options}</select>
           </div>
         `;
@@ -394,7 +406,7 @@
         let playerOptions = participantsCache.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nickname)}</option>`).join('');
         $("modal-action").innerHTML = `
           <div style="margin-bottom: 10px; text-align: left;">
-            <label style="margin-bottom: 5px; display: block;">Кому выдать?</label>
+            <label style="margin-bottom: 5px; display: block; color: var(--muted);">Кому выдать?</label>
             <select id="give-to-player" style="margin-bottom: 10px; width: 100%;">${playerOptions}</select>
             ${qtyInputHtml}
           </div>
