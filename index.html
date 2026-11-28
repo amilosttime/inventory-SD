@@ -63,10 +63,9 @@
     .remove-item { position: absolute; top: 4px; right: 4px; padding: 1px 6px; min-width: 25px; font-size: .8rem; border-radius: 7px; }
     .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .empty-state { padding: 20px; color: var(--muted); text-align: center; }
-    .all-items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-    .all-item-card { background: rgba(12,12,25,.45); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; transition: .15s;}
-    .all-item-card:hover { border-color: var(--gold); transform: translateY(-2px); }
-    .all-item-card .owner { color: var(--muted); font-size: 0.8rem; display: block; margin-top: 6px;}
+    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .catalog-card { background: rgba(12,12,25,.45); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; transition: .15s;}
+    .catalog-card:hover { border-color: var(--gold); transform: translateY(-2px); }
     .modal-bg { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); display:none; align-items:center; justify-content:center; z-index:1000; }
     .modal-content { background:var(--panel); padding:25px; border-radius:12px; width:90%; max-width:500px; text-align:left; border:1px solid var(--gold); position:relative; max-height: 80vh; overflow-y:auto;}
     .modal-close { position:absolute; top:10px; right:15px; cursor:pointer; color:var(--danger); font-size:24px; background:none; border:none; padding:0;}
@@ -110,10 +109,9 @@
         <p>20 ячеек. Травы и ингредиенты складываются в стопки до 5 штук.</p>
       </section>
 
-      <!-- Навигация по вкладкам -->
       <div class="tabs hidden" id="main-tabs">
-        <button class="tab-btn active" onclick="switchTab('tab-inv')">📦 Инвентарь</button>
-        <button class="tab-btn" onclick="switchTab('tab-catalog')">📖 Справочник зелий</button>
+        <button class="tab-btn active" onclick="switchTab('tab-inv', this)">📦 Инвентарь</button>
+        <button class="tab-btn" onclick="switchTab('tab-catalog', this)">📖 Справочник зелий</button>
       </div>
 
       <section id="auth-area">
@@ -208,12 +206,6 @@
           </section>
 
           <div id="inventory-list" class="inventory-list"></div>
-
-          <div class="panel" style="margin-top: 30px;">
-            <h2>📦 Все предметы на сервере</h2>
-            <p class="hint" style="margin-bottom: 10px;">Кликните на предмет, чтобы посмотреть детали.</p>
-            <div id="all-items-list" class="all-items-grid"></div>
-          </div>
         </div>
 
         <!-- Вкладка 2: Справочник зелий (Статический список) -->
@@ -221,14 +213,14 @@
           <div class="panel">
             <h2>📖 Справочник зелий, мазей и отваров</h2>
             <p class="hint" style="margin-bottom: 15px;">Нажмите на предмет, чтобы прочитать его состав и свойства.</p>
-            <div id="catalog-list" class="all-items-grid"></div>
+            <div id="catalog-list" class="catalog-grid"></div>
           </div>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- Модальное окно для просмотра деталей предмета/зелья -->
+  <!-- Модальное окно для просмотра деталей -->
   <div id="item-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-content">
       <button class="modal-close" onclick="document.getElementById('item-modal').style.display='none'">×</button>
@@ -244,19 +236,16 @@
 
     // БАЗА ЗНАНИЙ (Все зелья из документа)
     const CATALOG = [
-      // Травник
       { name: "Икотное зелье", cat: "Зелья/отвары/мази", desc: "Зелье для вызова икоты.", ingredients: "сушеная мандрагора, крошечные глаза светлячков, спирт", effects: "Вызывает икоту. Если плохо перемешать, может длиться сутками." },
       { name: "Перцовое зелье", cat: "Зелья/отвары/мази", desc: "Согревающее зелье (противопростудное).", ingredients: "чеснок, цветы ромашки, чистая родниковая вода, перец острый", effects: "Согревает, лечит простуду. Побочка: дым из ушей и носа." },
       { name: "Противоожоговая мазь", cat: "Зелья/отвары/мази", desc: "Лечит ожоги любой степени.", ingredients: "экстракт подснежника, корень шиповника, мухомор, яд Полины", effects: "Полное исцеление ожогов. Побочек нет." },
       { name: "Еловый отвар", cat: "Зелья/отвары/мази", desc: "Лечебное зелье.", ingredients: "кора ели, сушеные крылья летучей мыши, чистая родниковая вода", effects: "Лечит почти любую рану (даже 1 капля)." },
       { name: "Зелье тумана", cat: "Зелья/отвары/мази", desc: "Создает сильный туман.", ingredients: "подснежник, утренняя роса, роса с заброшенного надгробия, водоросль со дна цветочного озера", effects: "Создает туман для отвлечения внимания." },
-      // Опытный
       { name: "Увеличивающее зелье", cat: "Зелья/отвары/мази", desc: "Увеличивает объекты или части тела.", ingredients: "печень лягушки, глаза светлячков, сок инжира, родниковая вода", effects: "Увеличение. Побочка: можно увеличить навсегда." },
       { name: "Уменьшающее зелье", cat: "Зелья/отвары/мази", desc: "Уменьшает или возвращает в детство.", ingredients: "молодые корни мандрагоры, сушеная морковь, хвост ящерицы, крысиная селезенка", effects: "Уменьшение. Побочка: можно остаться маленьким навсегда." },
       { name: "Зелье дыхания пламени", cat: "Зелья/отвары/мази", desc: "Выдыхание огня.", ingredients: "Крапива, пещерные грибы, кровь кролика", effects: "Выдыхание огня. Побочка: при ошибке становится ядом." },
       { name: "Удушающий газ", cat: "Зелья/отвары/мази", desc: "Газ, вызывающий удушье.", ingredients: "лаванда, крапива, пещерные грибы, шкура кролика, аконит", effects: "Удушье. Может привести к смерти." },
       { name: "Противоядие от обычных ядов", cat: "Зелья/отвары/мази", desc: "Лечит от обычных ядов.", ingredients: "молодая картошка, пещерная вода, рог знахаря, пещерные грибы", effects: "Излечивает укусы, жала и растительные яды." },
-      // Мастер
       { name: "Фамильярная микстура", cat: "Зелья/отвары/мази", desc: "Лечебное зелье для фамильяров.", ingredients: "молодая картошка, Рог знахаря, пиявки", effects: "Лечит состарившихся фамильяров. Побочка: неправильный рост." },
       { name: "Сонное зелье", cat: "Зелья/отвары/мази", desc: "Погружает в глубокий сон.", ingredients: "утренняя роса, сушеные тюльпаны, фиолетовый гриб, Базилик", effects: "Глубокий сон. Побочка: можно уснуть навсегда." },
       { name: "Антидот против сонного зелья", cat: "Зелья/отвары/мази", desc: "Избавляет от сна.", ingredients: "кровь кролика, крылья бабочки, когти кошки, яд Полины", effects: "Пробуждает от сонного зелья." },
@@ -264,7 +253,6 @@
       { name: "Оборотное зелье", cat: "Зелья/отвары/мази", desc: "Принимает облик другого.", ingredients: "златоглазки, водоросли, кошачьи когти, пиявки, споры грибов, рог знахаря, шкура кролика", effects: "Превращение на 1 час. Нужна частичка человека." },
       { name: "Знахарский эликсир", cat: "Зелья/отвары/мази", desc: "Лечебная мазь.", ingredients: "Листья алоэ, родниковая вода, пиявки, лепестки цветов", effects: "Лечит различные раны." },
       { name: "Противоядие от магических ядов", cat: "Зелья/отвары/мази", desc: "Лечит от магических ядов.", ingredients: "молодая картошка, пещерная вода, ромашка луговая, арония", effects: "Излечивает магические яды." },
-      // Архимаг
       { name: "Эликсир доктора Илиоса", cat: "Зелья/отвары/мази", desc: "Лечебная мазь.", ingredients: "Листья алоэ, родниковая вода, пиявки, лепестки цветов", effects: "Лечит различные раны." },
       { name: "Зелье Разума", cat: "Зелья/отвары/мази", desc: "Дает провидческие способности.", ingredients: "Кровь светлячка, порошок из когтей кошки, одуванчики", effects: "Провидение и телекинез (10 мин)." },
       { name: "Настойка кракена", cat: "Зелья/отвары/мази", desc: "Настой щупалец кракена.", ingredients: "щупальца кракена", effects: "Защита от заклинаний и проклятий." },
@@ -278,7 +266,7 @@
     let isAdmin = false;
     let currentParticipant = null;
     let participantsCache = [];
-    let allItemsCache = [];
+    let allItemsCache = []; // Нужен для просмотра инфы из инвентаря
 
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -290,9 +278,9 @@
       alert(error?.message || fallback);
     }
 
-    function switchTab(tabId) {
-      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-      event.target.classList.add('active');
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
       $("tab-inv").classList.add("hidden");
       $("tab-catalog").classList.add("hidden");
       $(tabId).classList.remove("hidden");
@@ -315,10 +303,9 @@
     toggleQuantityInput("item-category", "item-quantity");
     toggleQuantityInput("admin-category", "admin-item-quantity");
 
-    // Рендер справочника
     function renderCatalog() {
       $("catalog-list").innerHTML = CATALOG.map((item, index) => `
-        <div class="all-item-card" onclick="showCatalogInfo(${index})">
+        <div class="catalog-card" onclick="showCatalogInfo(${index})">
           <strong>${escapeHtml(item.name)}</strong>
           <br><small class="item-category">${escapeHtml(item.cat)}</small>
         </div>
@@ -405,12 +392,9 @@
 
       const { data: parts } = await client.from("participants").select("*");
       participantsCache = parts || [];
+      allItemsCache = items || []; // для модалки
 
       renderInventories([{ participant, items: items || [] }], false);
-      
-      const { data: allI } = await client.from("items").select("*");
-      allItemsCache = allI || [];
-      renderAllItemsSection();
     }
 
     async function loadAllInventories() {
@@ -420,7 +404,7 @@
 
       const { data: items, error: iError } = await client.from("items").select("*").order("id");
       if (iError) throw iError;
-      allItemsCache = items || [];
+      allItemsCache = items || []; // для модалки
 
       const grouped = participantsCache.map(p => ({
         participant: p,
@@ -429,7 +413,6 @@
 
       renderParticipantOptions();
       renderInventories(grouped, true);
-      renderAllItemsSection();
     }
 
     function renderParticipantOptions() {
@@ -484,24 +467,6 @@
       }).join("");
     }
 
-    function renderAllItemsSection() {
-      const container = $("all-items-list");
-      if (!allItemsCache.length) {
-        container.innerHTML = '<div class="muted">Пока нет ни одного предмета.</div>';
-        return;
-      }
-      
-      container.innerHTML = allItemsCache.map(item => {
-        const owner = participantsCache.find(p => p.id === item.participant_id);
-        const ownerName = owner ? owner.nickname : "Неизвестно";
-        return `<div class="all-item-card" onclick="showItemInfo('${escapeHtml(item.id)}')">
-          <strong>${escapeHtml(item.name)}</strong> ${item.quantity > 1 ? `(x${item.quantity})` : ''}
-          <br><small class="item-category">${escapeHtml(item.category)}</small>
-          <span class="owner">Владелец: ${escapeHtml(ownerName)}</span>
-        </div>`;
-      }).join("");
-    }
-
     function showItemInfo(itemId) {
       const item = allItemsCache.find(i => i.id.toString() === itemId.toString());
       if (!item) return;
@@ -525,181 +490,3 @@
           .select("*")
           .eq("participant_id", participantId)
           .eq("name", name.trim())
-          .eq("category", category)
-          .limit(1);
-        
-        if (exError) throw exError;
-
-        if (existing && existing.length > 0) {
-          const item = existing[0];
-          const currentQty = item.quantity || 1;
-          const newQty = currentQty + quantity;
-
-          if (newQty > 5) {
-            alert(`В стопке "${item.name}" уже ${currentQty} шт. Максимум 5. Пожалуйста, уменьшите количество или добавьте в свободную ячейку.`);
-            return false;
-          }
-
-          const { error: updError } = await client.from("items").update({ quantity: newQty }).eq("id", item.id);
-          if (updError) throw updError;
-          return true;
-        }
-      }
-
-      const { count, error: countError } = await client.from("items").select("id", { count: "exact", head: true }).eq("participant_id", participantId);
-      if (countError) throw countError;
-      if (count >= 20) { alert("Инвентарь заполнен (20/20)."); return false; }
-
-      const { error } = await client.from("items").insert({ 
-        participant_id: participantId, 
-        name: name.trim(), 
-        category: category,
-        quantity: quantity 
-      });
-      
-      if (error) throw error;
-      return true;
-    }
-
-    // Обработчики кнопок входа
-    $("auth-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const mode = event.submitter?.value || "signin";
-      const email = $("email").value.trim();
-      const password = $("password").value;
-
-      try {
-        if (mode === "signup") {
-          const nickname = $("nickname").value.trim();
-          if (!nickname) throw new Error("Введите игровой ник.");
-          const branch = $("branch").value;
-          const rank = $("rank").value;
-
-          const { data, error } = await client.auth.signUp({ email, password, options: { data: { nickname, branch, rank } } });
-          if (error) throw error;
-
-          if (data.session) {
-            currentUser = data.user;
-            await loadApp();
-          } else {
-            alert("Регистрация успешна! Теперь войдите.");
-            location.hash = ""; 
-          }
-        } else {
-          const { data, error } = await client.auth.signInWithPassword({ email, password });
-          if (error) throw error;
-          currentUser = data.user;
-          await loadApp();
-        }
-      } catch (error) {
-        showError(error, "Ошибка входа или регистрации.");
-      }
-    });
-
-    $("admin-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      try {
-        const { data, error } = await client.auth.signInWithPassword({ email: $("admin-email").value.trim(), password: $("admin-password").value });
-        if (error) throw error;
-        if (!isAdminUser(data.user)) {
-          await client.auth.signOut();
-          alert("Эта учётная запись не имеет прав администратора.");
-          return;
-        }
-        currentUser = data.user;
-        location.hash = "";
-        await loadApp();
-      } catch (error) {
-        showError(error, "Неверный Email или пароль.");
-      }
-    });
-
-    $("add-item-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const name = $("item-name").value.trim();
-      const category = $("item-category").value;
-      const qty = parseInt($("item-quantity").value) || 1;
-      
-      if (!name || !currentParticipant) return;
-
-      try {
-        if (await addItem(currentUser.id, name, category, qty)) {
-          $("item-name").value = "";
-          $("item-quantity").value = 1;
-          if (!isAdmin) await loadOwnInventory();
-          else await loadAllInventories();
-        }
-      } catch (error) { showError(error, "Ошибка добавления."); }
-    });
-
-    $("admin-give-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const participantId = $("admin-participant").value;
-      const name = $("admin-item-name").value.trim();
-      const category = $("admin-category").value;
-      const qty = parseInt($("admin-item-quantity").value) || 1;
-
-      if (!participantId || !name) return alert("Выберите участника и введите название.");
-
-      try {
-        if (await addItem(participantId, name, category, qty)) {
-          $("admin-item-name").value = "";
-          $("admin-item-quantity").value = 1;
-          await loadAllInventories();
-        }
-      } catch (error) { showError(error, "Ошибка выдачи."); }
-    });
-
-    $("inventory-list").addEventListener("click", async (event) => {
-      if (event.target.closest("[data-delete-item]")) {
-        const itemButton = event.target.closest("[data-delete-item]");
-        if (!confirm("Удалить предмет?")) return;
-        try {
-          const { error } = await client.from("items").delete().eq("id", itemButton.dataset.deleteItem);
-          if (error) throw error;
-          if (isAdmin) await loadAllInventories(); else await loadOwnInventory();
-        } catch (error) { showError(error, "Ошибка удаления."); }
-        event.stopPropagation();
-        return;
-      }
-
-      const clearButton = event.target.closest("[data-clear]");
-      const participantButton = event.target.closest("[data-delete-participant]");
-
-      try {
-        if (clearButton) {
-          if (!confirm("Очистить инвентарь участника?")) return;
-          const { error } = await client.from("items").delete().eq("participant_id", clearButton.dataset.clear);
-          if (error) throw error;
-          await loadAllInventories();
-        }
-        if (participantButton) {
-          if (!confirm("Удалить участника?")) return;
-          const pid = participantButton.dataset.deleteParticipant;
-          await client.from("items").delete().eq("participant_id", pid);
-          await client.from("participants").delete().eq("id", pid);
-          await loadAllInventories();
-        }
-      } catch (error) { showError(error, "Операция не выполнена."); }
-    });
-
-    $("signout-btn").addEventListener("click", async () => {
-      await client.auth.signOut();
-      currentUser = null;
-      await loadApp();
-    });
-
-    client.auth.onAuthStateChange((_event, session) => {
-      currentUser = session?.user || null;
-      loadApp();
-    });
-
-    (async function init() {
-      const { data } = await client.auth.getSession();
-      currentUser = data.session?.user || null;
-      await loadApp();
-      renderCatalog();
-    })();
-  </script>
-</body>
-</html>
