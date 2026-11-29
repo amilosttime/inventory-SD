@@ -56,7 +56,7 @@
     
     .inventory-list { display: grid; gap: 18px; }
     .inventory-card { padding: 18px; }
-    .inventory-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+    .inventory-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;}
     .inventory-top h3 { margin: 0 0 4px; color: var(--gold-light); }
     .badge { display: inline-block; padding: 4px 9px; border-radius: 999px; color: var(--text); border: 1px solid var(--border); font-size: .85rem; background: rgba(0,0,0,0.2);}
     .counter { color: var(--muted); font-weight: 800; white-space: nowrap; }
@@ -149,7 +149,9 @@
               <button class="secondary" type="submit" name="mode" value="signup">Зарегистрироваться</button>
             </div>
           </form>
-          <div id="extra-reg-fields" class="auth-grid hidden" style="margin-top: 15px;">
+          
+          <div id="extra-reg-fields" class="auth-grid hidden" style="margin-top: 15px; border-top: 1px solid var(--border); padding-top: 15px;">
+             <label class="wide" style="color: var(--gold-light); font-weight: bold; margin-bottom: 5px;">Выберите вашу ветку и ранг:</label>
              <label>Ветка
               <select id="branch">
                 <option>Шаманы</option>
@@ -213,11 +215,10 @@
     const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const FAKE_EMAIL_DOMAIN = "@mygame.local";
-    const ADMIN_LOGIN = "skasenko958"; // Ваш логин для админки
+    const ADMIN_LOGIN = "skasenko958"; 
 
     const CATEGORIES = ["Зелья/отвары/мази", "Свитки", "Амулеты", "Кристаллы", "Металлы", "Пустые колбы", "Травы и Ингредиенты"];
     const STACKABLE = ["Травы и Ингредиенты"];
-
     const CUSTOM_IMAGES = {};
 
     function getEmoji(name, category) {
@@ -493,11 +494,15 @@
             <span class="item-name">${escapeHtml(item.name)}</span>${qtyDisplay}
           </div>`;
         }).join("");
+        
+        // Кнопки админа (включая кнопку изменения профиля)
         const adminButtons = adminMode ? `
           <div class="admin-actions">
             <button class="secondary" type="button" data-clear="${escapeHtml(participant.id)}">Очистить инвентарь</button>
+            <button class="secondary" type="button" data-edit="${escapeHtml(participant.id)}">✏️ Изменить профиль</button>
             <button class="danger" type="button" data-delete-participant="${escapeHtml(participant.id)}">Забанить / Удалить</button>
           </div>` : "";
+          
         return `<article class="inventory-card">
           <div class="inventory-top">
             <div><h3>${escapeHtml(participant.nickname)}</h3><span class="badge">${escapeHtml(participant.branch)} · Ранг ${escapeHtml(participant.rank)}</span></div>
@@ -577,6 +582,7 @@
       } catch (error) { showError(error, "Неверный логин или пароль."); }
     });
 
+    // Обработка нажатий на кнопки в инвентаре (включая изменение профиля)
     $("inventory-list").addEventListener("click", async (event) => {
       if (event.target.closest("[data-delete-item]")) {
         const itemButton = event.target.closest("[data-delete-item]");
@@ -588,19 +594,50 @@
         } catch (error) { showError(error, "Ошибка удаления."); }
         event.stopPropagation(); return;
       }
+      
       const clearButton = event.target.closest("[data-clear]");
       const participantButton = event.target.closest("[data-delete-participant]");
+      const editButton = event.target.closest("[data-edit]"); // Кнопка редактирования
+
       try {
         if (clearButton) {
           if (!confirm("Очистить инвентарь участника?")) return;
           const { error } = await client.from("items").delete().eq("participant_id", clearButton.dataset.clear);
           if (error) throw error; await loadAllInventories();
         }
+        
         if (participantButton) {
           if (!confirm("Удалить участника и весь его инвентарь? (Вы сможете снова зарегистрировать этот логин)")) return;
           const pid = participantButton.dataset.deleteParticipant;
           await client.from("items").delete().eq("participant_id", pid);
           await client.from("participants").delete().eq("id", pid);
+          await loadAllInventories();
+        }
+
+        if (editButton) {
+          const pid = editButton.dataset.edit;
+          const participant = participantsCache.find(p => p.id === pid);
+          
+          // Просим админа ввести новые данные через prompt (простой и быстрый способ)
+          const newBranch = prompt(`Введите новую ветку для "${participant.nickname}" (Шаманы или Знахари):`, participant.branch);
+          if (newBranch === null) return; // Отмена
+          
+          const newRank = prompt(`Введите новый ранг для "${participant.nickname}" (I, II, III, IV, V, VI):`, participant.rank);
+          if (newRank === null) return; // Отмена
+          
+          if (!['Шаманы', 'Знахари'].includes(newBranch)) {
+            alert("Ошибка: Ветка должна быть 'Шаманы' или 'Знахари'");
+            return;
+          }
+          if (!['I', 'II', 'III', 'IV', 'V', 'VI'].includes(newRank)) {
+            alert("Ошибка: Ранг должен быть от I до VI");
+            return;
+          }
+
+          const { error } = await client.from("participants").update({ branch: newBranch, rank: newRank }).eq("id", pid);
+          if (error) throw error;
+          
+          alert("Профиль участника успешно обновлен!");
           await loadAllInventories();
         }
       } catch (error) { showError(error, "Операция не выполнена."); }
