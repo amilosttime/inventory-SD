@@ -97,6 +97,21 @@
     .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
     .tab-btn.active { background: var(--gold); color: var(--bg); font-weight: bold; border-color: var(--gold); }
     
+    /* Плашка предупреждения */
+    .warning-banner {
+      background: rgba(139, 44, 54, 0.3);
+      border: 1px solid var(--danger);
+      color: #ffb3b3;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .warning-banner strong { color: #fff; }
+    
     @media (max-width: 620px) {
       .wrap { width: min(100% - 20px, 1080px); }
       header { align-items: flex-start; flex-direction: column; }
@@ -136,9 +151,19 @@
 
       <section id="auth-area">
         <div id="regular-auth" class="panel">
+          
+          <!-- Плашка предупреждения -->
+          <div class="warning-banner">
+            <span style="font-size: 24px;">⚠️</span>
+            <div>
+              <strong>Внимание!</strong> При регистрации и входе пишите логин <strong>ТОЛЬКО на английской раскладке</strong> (латиницей). 
+              <br>Если вы введете русские буквы, сайт не сможет вас найти, и вам придется регистрироваться заново.
+            </div>
+          </div>
+
           <h2>Вход или регистрация</h2>
           <form id="auth-form" class="auth-grid">
-            <label class="wide">Логин (Игровой ник)
+            <label class="wide">Логин (Английские буквы)
               <input id="nickname" maxlength="40" autocomplete="username" placeholder="Например: Sasha" required>
             </label>
             <label class="wide">Пароль
@@ -200,6 +225,7 @@
     </main>
   </div>
 
+  <!-- Модальное окно -->
   <div id="item-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-content">
       <button class="modal-close" onclick="document.getElementById('item-modal').style.display='none'">×</button>
@@ -306,6 +332,7 @@
     let allItemsCache = [];
     let activeFilter = "Все";
     let currentCatalogItem = null; 
+    let editingParticipantId = null;
 
     const $ = (id) => document.getElementById(id);
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -495,7 +522,6 @@
           </div>`;
         }).join("");
         
-        // Кнопки админа (включая кнопку изменения профиля)
         const adminButtons = adminMode ? `
           <div class="admin-actions">
             <button class="secondary" type="button" data-clear="${escapeHtml(participant.id)}">Очистить инвентарь</button>
@@ -553,6 +579,12 @@
       try {
         if (mode === "signup") {
           if (!nickname) throw new Error("Введите логин.");
+          
+          // Проверка на русские буквы
+          if (/[а-яё]/i.test(nickname)) {
+            throw new Error("Логин должен содержать только английские буквы!");
+          }
+          
           const branch = $("branch").value;
           const rank = $("rank").value;
           const { data, error } = await client.auth.signUp({ 
@@ -562,6 +594,9 @@
           if (data.session) { currentUser = data.user; await loadApp(); } 
           else { alert("Регистрация успешна! Теперь войдите."); location.hash = ""; }
         } else {
+          if (/[а-яё]/i.test(nickname)) {
+            throw new Error("Логин должен содержать только английские буквы!");
+          }
           const { data, error } = await client.auth.signInWithPassword({ email: fakeEmail, password });
           if (error) throw error;
           currentUser = data.user; await loadApp();
@@ -582,7 +617,6 @@
       } catch (error) { showError(error, "Неверный логин или пароль."); }
     });
 
-    // Обработка нажатий на кнопки в инвентаре (включая изменение профиля)
     $("inventory-list").addEventListener("click", async (event) => {
       if (event.target.closest("[data-delete-item]")) {
         const itemButton = event.target.closest("[data-delete-item]");
@@ -597,7 +631,7 @@
       
       const clearButton = event.target.closest("[data-clear]");
       const participantButton = event.target.closest("[data-delete-participant]");
-      const editButton = event.target.closest("[data-edit]"); // Кнопка редактирования
+      const editButton = event.target.closest("[data-edit]");
 
       try {
         if (clearButton) {
@@ -615,33 +649,52 @@
         }
 
         if (editButton) {
-          const pid = editButton.dataset.edit;
-          const participant = participantsCache.find(p => p.id === pid);
+          editingParticipantId = editButton.dataset.edit;
+          const participant = participantsCache.find(p => p.id === editingParticipantId);
           
-          // Просим админа ввести новые данные через prompt (простой и быстрый способ)
-          const newBranch = prompt(`Введите новую ветку для "${participant.nickname}" (Шаманы или Знахари):`, participant.branch);
-          if (newBranch === null) return; // Отмена
-          
-          const newRank = prompt(`Введите новый ранг для "${participant.nickname}" (I, II, III, IV, V, VI):`, participant.rank);
-          if (newRank === null) return; // Отмена
-          
-          if (!['Шаманы', 'Знахари'].includes(newBranch)) {
-            alert("Ошибка: Ветка должна быть 'Шаманы' или 'Знахари'");
-            return;
-          }
-          if (!['I', 'II', 'III', 'IV', 'V', 'VI'].includes(newRank)) {
-            alert("Ошибка: Ранг должен быть от I до VI");
-            return;
-          }
-
-          const { error } = await client.from("participants").update({ branch: newBranch, rank: newRank }).eq("id", pid);
-          if (error) throw error;
-          
-          alert("Профиль участника успешно обновлен!");
-          await loadAllInventories();
+          $("modal-title").innerHTML = `<div class="modal-visual">✏️</div> Изменение профиля`;
+          $("modal-body").innerHTML = `
+            <p>Вы меняете профиль участника <strong>${escapeHtml(participant.nickname)}</strong>.</p>
+            <div style="margin-top: 15px;">
+              <label style="margin-bottom: 5px; display: block; color: var(--muted);">Новая Ветка:</label>
+              <select id="edit-branch" style="margin-bottom: 15px;">
+                <option value="Шаманы" ${participant.branch === 'Шаманы' ? 'selected' : ''}>Шаманы</option>
+                <option value="Знахари" ${participant.branch === 'Знахари' ? 'selected' : ''}>Знахари</option>
+              </select>
+              
+              <label style="margin-bottom: 5px; display: block; color: var(--muted);">Новый Ранг:</label>
+              <select id="edit-rank">
+                <option value="I" ${participant.rank === 'I' ? 'selected' : ''}>I</option>
+                <option value="II" ${participant.rank === 'II' ? 'selected' : ''}>II</option>
+                <option value="III" ${participant.rank === 'III' ? 'selected' : ''}>III</option>
+                <option value="IV" ${participant.rank === 'IV' ? 'selected' : ''}>IV</option>
+                <option value="V" ${participant.rank === 'V' ? 'selected' : ''}>V</option>
+                <option value="VI" ${participant.rank === 'VI' ? 'selected' : ''}>VI</option>
+              </select>
+            </div>
+          `;
+          $("modal-action").innerHTML = `<button onclick="saveProfile()" style="width: 100%;">💾 Сохранить изменения</button>`;
+          $("item-modal").style.display = "flex";
         }
       } catch (error) { showError(error, "Операция не выполнена."); }
     });
+    
+    async function saveProfile() {
+      if (!editingParticipantId) return;
+      const newBranch = $("edit-branch").value;
+      const newRank = $("edit-rank").value;
+      
+      try {
+        const { error } = await client.from("participants").update({ branch: newBranch, rank: newRank }).eq("id", editingParticipantId);
+        if (error) throw error;
+        
+        $("item-modal").style.display = "none";
+        alert("Профиль успешно обновлен!");
+        await loadAllInventories();
+      } catch (error) {
+        showError(error, "Не удалось сохранить профиль.");
+      }
+    }
 
     $("signout-btn").addEventListener("click", async () => { await client.auth.signOut(); currentUser = null; await loadApp(); });
     client.auth.onAuthStateChange((_event, session) => { currentUser = session?.user || null; loadApp(); });
