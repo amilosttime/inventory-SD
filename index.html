@@ -97,7 +97,6 @@
     .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
     .tab-btn.active { background: var(--gold); color: var(--bg); font-weight: bold; border-color: var(--gold); }
     
-    /* Плашка предупреждения */
     .warning-banner {
       background: rgba(139, 44, 54, 0.3);
       border: 1px solid var(--danger);
@@ -152,12 +151,11 @@
       <section id="auth-area">
         <div id="regular-auth" class="panel">
           
-          <!-- Плашка предупреждения -->
           <div class="warning-banner">
             <span style="font-size: 24px;">⚠️</span>
             <div>
               <strong>Внимание!</strong> При регистрации и входе пишите логин <strong>ТОЛЬКО на английской раскладке</strong> (латиницей). 
-              <br>Если вы введете русские буквы, сайт не сможет вас найти, и вам придется регистрироваться заново.
+              <br>Если вы введете русские буквы, сайт не сможет вас найти.
             </div>
           </div>
 
@@ -225,7 +223,6 @@
     </main>
   </div>
 
-  <!-- Модальное окно -->
   <div id="item-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-content">
       <button class="modal-close" onclick="document.getElementById('item-modal').style.display='none'">×</button>
@@ -431,12 +428,16 @@
       const qtySelect = $("give-quantity");
       const qty = qtySelect ? parseInt(qtySelect.value) : 1;
       try {
-        if (await addItem(targetId, currentCatalogItem.name, currentCatalogItem.cat, qty)) {
+        // Пытаемся добавить предмет
+        const success = await addItem(targetId, currentCatalogItem.name, currentCatalogItem.cat, qty);
+        if (success) {
           $("item-modal").style.display = "none";
           await loadAllInventories();
           alert("Предмет успешно выдан!");
         }
-      } catch (error) { showError(error, "Не удалось выдать предмет."); }
+      } catch (error) { 
+        showError(error, "Не удалось выдать предмет. Проверьте права в Supabase."); 
+      }
     }
 
     function isAdminUser(user) {
@@ -551,6 +552,7 @@
 
     async function addItem(participantId, name, category, quantity) {
       const isStackable = STACKABLE.includes(category);
+      
       if (isStackable) {
         const { data: existing, error: exError } = await client.from("items").select("*").eq("participant_id", participantId).eq("name", name.trim()).eq("category", category).limit(1);
         if (exError) throw exError;
@@ -562,11 +564,16 @@
           if (updError) throw updError; return true;
         }
       }
+      
       const { count, error: countError } = await client.from("items").select("id", { count: "exact", head: true }).eq("participant_id", participantId);
       if (countError) throw countError;
       if (count >= 20) { alert("Инвентарь заполнен (20/20)."); return false; }
-      const { error } = await client.from("items").insert({ participant_id: participantId, name: name.trim(), category: category, quantity: quantity });
-      if (error) throw error; return true;
+      
+      // Важно: мы добавляем .select() чтобы убедиться, что предмет реально создался
+      const { error } = await client.from("items").insert({ participant_id: participantId, name: name.trim(), category: category, quantity: quantity }).select();
+      if (error) throw error; 
+      
+      return true;
     }
 
     $("auth-form").addEventListener("submit", async (event) => {
@@ -579,11 +586,7 @@
       try {
         if (mode === "signup") {
           if (!nickname) throw new Error("Введите логин.");
-          
-          // Проверка на русские буквы
-          if (/[а-яё]/i.test(nickname)) {
-            throw new Error("Логин должен содержать только английские буквы!");
-          }
+          if (/[а-яё]/i.test(nickname)) throw new Error("Логин должен содержать только английские буквы!");
           
           const branch = $("branch").value;
           const rank = $("rank").value;
@@ -594,9 +597,7 @@
           if (data.session) { currentUser = data.user; await loadApp(); } 
           else { alert("Регистрация успешна! Теперь войдите."); location.hash = ""; }
         } else {
-          if (/[а-яё]/i.test(nickname)) {
-            throw new Error("Логин должен содержать только английские буквы!");
-          }
+          if (/[а-яё]/i.test(nickname)) throw new Error("Логин должен содержать только английские буквы!");
           const { data, error } = await client.auth.signInWithPassword({ email: fakeEmail, password });
           if (error) throw error;
           currentUser = data.user; await loadApp();
